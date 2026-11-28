@@ -9,8 +9,8 @@ import kotlinx.coroutines.flow.asStateFlow
 /**
  * Хранит набор показателей, скрытых пользователем на экране детали тренировки.
  *
- * В key-value лежат только скрытые показатели: отсутствие значения означает, что показатель отображается.
- * Неизвестные значения игнорируются, чтобы новые enum-поля были видимы по умолчанию.
+ * В key-value лежат только скрытые показатели => отсутствие значения означает, что показатель отображается.
+ * Неизвестные значения игнорируются.
  */
 internal class TrainingDetailSettingsRepository(private val settings: Settings) {
 
@@ -31,13 +31,17 @@ internal class TrainingDetailSettingsRepository(private val settings: Settings) 
         _hiddenFields.value = emptySet()
     }
 
-    private fun readHiddenFields(): Set<TrainingDetailField> {
-        val raw = settings.getStringOrNull(KEY_HIDDEN_FIELDS).orEmpty()
-        if (raw.isBlank()) return emptySet()
-        val knownFields = TrainingDetailField.entries.associateBy { field -> field.name }
-        return raw.split(SEPARATOR)
-            .mapNotNullTo(mutableSetOf()) { name -> knownFields[name] }
-    }
+    private fun readHiddenFields(): Set<TrainingDetailField> = settings.getStringOrNull(KEY_HIDDEN_FIELDS)
+        ?.split(SEPARATOR)
+        ?.mapNotNull { name ->
+            try {
+                TrainingDetailField.valueOf(name)
+            } catch (_: IllegalArgumentException) {
+                null
+            }
+        }
+        .orEmpty()
+        .toSet()
 
     private fun persist(fields: Set<TrainingDetailField>) {
         if (fields.isEmpty()) {

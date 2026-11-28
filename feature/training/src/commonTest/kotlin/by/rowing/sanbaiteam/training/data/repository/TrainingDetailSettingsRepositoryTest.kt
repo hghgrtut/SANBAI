@@ -40,8 +40,14 @@ internal class TrainingDetailSettingsRepositoryTest {
     fun `visible field is removed from hidden`() {
         val settings = MapSettings()
         TrainingDetailSettingsRepository(settings = settings).apply {
-            setVisible(field = TrainingDetailField.LACTATE, visible = false)
-            setVisible(field = TrainingDetailField.MAX_HEART_RATE, visible = false)
+            setVisible(
+                field = TrainingDetailField.LACTATE,
+                visible = false
+            )
+            setVisible(
+                field = TrainingDetailField.MAX_HEART_RATE,
+                visible = false
+            )
         }
 
         val repository = TrainingDetailSettingsRepository(settings = settings)
@@ -60,7 +66,10 @@ internal class TrainingDetailSettingsRepositoryTest {
     fun `show all clears hidden fields`() {
         val settings = MapSettings()
         val repository = TrainingDetailSettingsRepository(settings = settings)
-        repository.setVisible(field = TrainingDetailField.LACTATE, visible = false)
+        repository.setVisible(
+            field = TrainingDetailField.LACTATE,
+            visible = false
+        )
 
         repository.showAll()
 
