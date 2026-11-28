@@ -10,6 +10,7 @@ import by.rowing.sanbaiteam.backup.data.model.BackupTraining
 import by.rowing.sanbaiteam.backup.data.model.BackupWeight
 import by.rowing.sanbaiteam.backup.data.model.SanbaiBackup
 import by.rowing.sanbaiteam.backup.data.serializer.BackupSerializer
+import by.rowing.sanbaiteam.backup.data.serializer.UnsupportedBackupFormatException
 import by.rowing.sanbaiteam.backup.domain.model.BackupImportResult
 import by.rowing.sanbaiteam.core.annotation.AllowDetektPublic
 import by.rowing.sanbaiteam.core.util.TimeUtils
@@ -311,7 +312,10 @@ class BackupRepository(
             existingSignatures += signature
             imported++
         }
-        return TrainingImportCounts(imported = imported, skippedAsDuplicates = skippedAsDuplicates)
+        return TrainingImportCounts(
+            imported = imported,
+            skippedAsDuplicates = skippedAsDuplicates
+        )
     }
 
     private fun buildExistingSignature(
@@ -405,7 +409,10 @@ class BackupRepository(
             .thenBy { it }
     )
 
-    private fun normalizeDayRange(fromMillis: Long, toMillis: Long): Pair<Long, Long> {
+    private fun normalizeDayRange(
+        fromMillis: Long,
+        toMillis: Long
+    ): Pair<Long, Long> {
         val fromDayStart = TimeUtils.startOfDayMillis(timeInMillis = minOf(fromMillis, toMillis))
         val toDayStart = TimeUtils.startOfDayMillis(timeInMillis = maxOf(fromMillis, toMillis))
         return fromDayStart to (toDayStart + TimeUtils.MILLIS_PER_DAY - 1)
@@ -456,6 +463,13 @@ class BackupRepository(
         sourceFileIndex = sourceFileIndex,
         sourceIntervalIndex = sourceIntervalIndex,
     )
+
+    companion object {
+
+        private const val MIN_WEIGHT_TENTHS = 200
+        private const val MAX_WEIGHT_TENTHS = 3000
+        private val WHITESPACE_REGEX = Regex("\\s+")
+    }
 
     private data class TrainingDateHolder(val dateMillis: Long)
 
@@ -551,17 +565,13 @@ class BackupRepository(
                 pieces == other.pieces &&
                 bytesEqual(sourceBytes, other.sourceBytes)
 
-        private fun bytesEqual(first: ByteArray?, second: ByteArray?): Boolean = when {
+        private fun bytesEqual(
+            first: ByteArray?,
+            second: ByteArray?
+        ): Boolean = when {
             first == null && second == null -> true
             first == null || second == null -> false
             else -> first.contentEquals(second)
         }
-    }
-
-    companion object {
-
-        private const val MIN_WEIGHT_TENTHS = 200
-        private const val MAX_WEIGHT_TENTHS = 3000
-        private val WHITESPACE_REGEX = Regex("\\s+")
     }
 }
