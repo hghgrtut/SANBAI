@@ -53,6 +53,7 @@ iosApp (Xcode) → framework Shared (shared/src/iosMain/.../MainViewController.k
 | `core/file` | Общий файловый слой | `TextFileAccess` (Android URI / iOS путь), `rememberCreateTextFileLauncher`, `rememberOpenTextFileLauncher`, `rememberOpenFilesLauncher` |
 | `core/util` | Форматтеры и расчёты | Всё, что связано с `m:ss.t`, темпом, датами, % от PB |
 | `core/annotation` | `@AllowDetektPublic` | Пометка намеренно публичных top-level объявлений |
+| `data/backup`        | Единый бэкап `sanbai-backup` v1                                                 | `BackupRepository`/`BackupSerializer`; зависит от `data:local`, обратной зависимости нет                                                 |
 | `data/local` | Room + DAO + entities + `AthletesRepository` | Версия БД = 6, миграции внутри `RowingDatabase` |
 | `uikit` | Дизайн-система | `Spacing`, `ColorPalette`, `TypographyPalette`, `Button`, `TextField`… |
 | `feature/training` | Самый большой домен | Импорт FIT/CSV, графики, сплиты, сравнение, фильтры, бэкап |
@@ -89,7 +90,7 @@ kotlin {
 ## 3. Точки входа
 
 - Android: `app/src/main/java/by/rowing/sanbaiteam/MainActivity.kt` → `shared.App(importUri)`;
-  DI: `app/src/main/java/by/rowing/sanbaiteam/RowingApp.kt` (`sharedAppModule, athleteModule, calculatorModule, databaseModule, trainingModule, settingsModule`).
+  DI: `app/src/main/java/by/rowing/sanbaiteam/RowingApp.kt` (`sharedAppModule, athleteModule, calculatorModule, databaseModule, trainingModule, settingsModule, backupModule`).
 - iOS: `shared/src/iosMain/kotlin/by/rowing/sanbaiteam/shared/MainViewController.kt` (`mainViewController()`, те же Koin-модули),
   `iosApp/iosApp/*.swift`; внешние файлы приходят через `shared/.../fileimport/ExternalFileImport.kt`.
 - Корневой UI: `shared/src/commonMain/kotlin/by/rowing/sanbaiteam/shared/App.kt`
@@ -255,7 +256,7 @@ DAO предоставляются Koin в `data/local/.../data/di/DataModule.kt
 | Импорт FIT/CSV | `feature/training/src/commonTest/.../data/trainingimport/*Test.kt` (+ `FitTestSupport`, `FakeTrainingImportStorage`) |
 | Графики/сплиты/сравнение | `.../data/chart/`, `.../data/comparison/`, `.../presentation/chart/models/` |
 | Фильтры | `.../data/filter/SavedTrainingFilterSerializerTest.kt`, `.../presentation/filter/*Test.kt` |
-| Бэкап/перенос | `.../data/trainingtransfer/*Test.kt`, `.../data/serializer/TrainingBackupSerializerTest.kt` |
+| Бэкап                     | `data/backup/src/commonTest/.../BackupSerializerTest.kt`, `BackupRepositoryTest.kt`                                              |
 | Деталь (формат сравнения) | `.../presentation/detail/compose/ComparisonFormatTest.kt` |
 | Detekt-правила | `detekt/src/test/kotlin/com/checker/detekt/rule/*Test.kt` |
 | PB-проценты | `app/src/test/java/by/rowing/sanbaiteam/core/util/PersonalBestPercentTest.kt` |

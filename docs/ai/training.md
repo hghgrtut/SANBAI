@@ -26,21 +26,21 @@
 | `presentation/navigation/*` | `TrainingNavigation`, `TrainingNavGraphProvider` |
 
 ### Data
-| Файл                                                                     | Что                                                                                                               |
-|--------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------|
-| `data/repository/TrainingRepository.kt`                                  | Сохранение/удаление, наблюдение списка, деталь, данные графика; **маппинг в presentation-модели**                 |
-| `data/repository/SavedTrainingFiltersRepository.kt`                      | CRUD быстрых фильтров (payload = JSON)                                                                            |
-| `data/repository/TrainingDetailSettingsRepository.kt`                    | Скрытые показатели детали (`multiplatform-settings`, ключ `training_detail_hidden_fields`; отсутствие = видим)    |
-| `data/chart/TrainingChartReader.kt`                                      | Чтение точек графика из сохранённого файла (FIT/RP3)                                                              |
-| `data/chart/TrainingSplitCalculator.kt`                                  | Расчёт сплитов по дистанции/времени из точек графика                                                              |
-| `data/chart/TrainingPower.kt`                                            | Оценка мощности Concept2 по скорости (`2.8*v^3` RowErg, `0.35*v^3` BikeErg); fallback, когда мощности нет в файле |
-| `data/comparison/TrainingComparisonCalculator.kt`                        | Сравнение базового отрезка со средним по выбранным тренировкам                                                    |
-| `data/comparison/TrainingPieceMatcher.kt`                                | Сопоставление отрезков по длительности (время/дистанция, допуск), когда их количество различается                 |
-| `data/dashboard/TrainingDashboard.kt`                                    | Дашборд: счётчик тренировок + 4 последних (`RECENT_TRAININGS_LIMIT = 4`)                                          |
-| `data/filter/SavedTrainingFilter.kt`, `SavedTrainingFilterSerializer.kt` | Сериализация фильтра для быстрых фильтров                                                                         |
-| `data/models/...`                                                        | `FitLap/FitRecord/FitWorkout`, `TrainingChart*`, `Comparison*`, `TrainingDetailField`                             |
-| `data/trainingimport/*`                                                  | Парсеры FIT/CSV, FIT-декодер, контейнер `.fitpack`, `CsvWriter`, `TrainingFileReader`                             |
-| `di/TrainingModule.kt`                                                   | Koin: репозитории + все VM (`AddTrainingViewModel` — вручную из-за `importUri`)                                   |
+| Файл | Что |
+|---|---|
+| `data/repository/TrainingRepository.kt` | Сохранение/удаление, наблюдение списка, деталь, данные графика; **маппинг в presentation-модели** |
+| `data/repository/SavedTrainingFiltersRepository.kt` | CRUD быстрых фильтров (payload = JSON) |
+| `data/repository/TrainingDetailSettingsRepository.kt` | Скрытые показатели детали (`multiplatform-settings`, ключ `training_detail_hidden_fields`; отсутствие = видим) |
+| `data/chart/TrainingChartReader.kt` | Чтение точек графика из сохранённого файла (FIT/RP3) |
+| `data/chart/TrainingSplitCalculator.kt` | Расчёт сплитов по дистанции/времени из точек графика |
+| `data/chart/TrainingPower.kt` | Оценка мощности Concept2 по скорости (`2.8*v^3` RowErg, `0.35*v^3` BikeErg); fallback, когда мощности нет в файле |
+| `data/comparison/TrainingComparisonCalculator.kt` | Сравнение базового отрезка со средним по выбранным тренировкам |
+| `data/comparison/TrainingPieceMatcher.kt` | Сопоставление отрезков по длительности (время/дистанция, допуск), когда их количество различается |
+| `data/dashboard/TrainingDashboard.kt` | Дашборд: счётчик тренировок + 4 последних (`RECENT_TRAININGS_LIMIT = 4`) |
+| `data/filter/SavedTrainingFilter.kt`, `SavedTrainingFilterSerializer.kt` | Сериализация фильтра для быстрых фильтров |
+| `data/models/...` | `FitLap/FitRecord/FitWorkout`, `TrainingChart*`, `Comparison*`, `TrainingDetailField`, `TrainingTransferResult` |
+| `data/trainingimport/*` | Парсеры FIT/CSV, FIT-декодер, контейнер `.fitpack`, `CsvWriter`, интерфейсы storage/reader |
+| `di/TrainingModule.kt` | Koin: репозитории + все VM (`AddTrainingViewModel` — вручную из-за `importUri`) |
 
 ---
 
@@ -165,8 +165,7 @@ UI: `TrainingChartScreen` использует `MetricLineChart` (см. [uikit.m
 
 Единый формат — `sanbai-backup` v1 в `data:backup`:
 `SanbaiBackup(kind="sanbai-backup", formatVersion=1, exportedAtMillis, fromMillis, toMillis, athletes[], trainings[])`.
-`BackupSerializer` (JSON, `ignoreUnknownKeys`, `explicitNulls = false`, `encodeDefaults = true`) бросает
-`UnsupportedBackupFormatException` для чужих/старых форматов.
+`BackupSerializer` (JSON, `ignoreUnknownKeys`, `explicitNulls = false`)
 `BackupRepository`: `exportUnifiedBackup(from, to)` (главный экран), `exportSelectedTrainings(ids)`,
 `exportSelectedAthletes(ids)`, `import(text)` → `BackupImportResult`.
 Исходные файлы кодируются base64 и восстанавливаются через `TrainingImportStorage` (контракт в `data:local`); спортсмены
@@ -193,7 +192,6 @@ UI: на главном — диалог диапазона и импорт; в 
 | Добавить показатель отрезка | `TrainingDetailField` (enum) → `TrainingAthletePieceEntity` (+миграция) → `TrainingDetailPiece` → `TrainingRepository.getTrainingDetail` → `TrainingPieceCard`/`TrainingDetailSettingsDialog` |
 | Изменить формат времени/темпа в детали | `TrainingRepository.buildDetailPieces` (строки) или `RowingTimeFormat` (общий формат) |
 | Новый формат импорта | `TrainingImportSource` + парсер (`TrainingImportParser`) → `TrainingImportParsers` → при необходимости `TrainingChartReader` (для графиков) |
-| Новый фильтр | `TrainingFilter` + `TrainingFilterParameter` (без параметра не активируется) → `TrainingFilterMatcher` → `TrainingFiltersPanel`/шитья → `TrainingFilterTimeParser`/сериализатор |
 | Новый экран в тренировках | `TrainingNavigation` → `TrainingNavGraphProvider` → `TrainingModule` → см. чек-лист в [PROJECT_MAP.md](PROJECT_MAP.md) |
 | Изменить расчёт сравнения | `TrainingComparisonCalculator`/`TrainingPieceMatcher` (+ `ComparisonMetric`, `TrainingComparisonCalculatorTest`, `TrainingPieceMatcherTest`) |
 | Изменить сплиты | `TrainingSplitCalculator` (+ `TrainingSplitCalculatorTest`) |

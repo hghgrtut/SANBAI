@@ -14,6 +14,7 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
+            implementation(project(":data:backup"))
             implementation(project(":data:local"))
             implementation(project(":core:settings"))
             implementation(project(":core:util"))
