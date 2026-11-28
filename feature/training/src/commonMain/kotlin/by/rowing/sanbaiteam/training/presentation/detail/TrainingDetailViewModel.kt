@@ -101,17 +101,15 @@ internal class TrainingDetailViewModel(
 
     override fun onFieldToggle(field: TrainingDetailField) {
         if (state.hiddenFields.canToggle(field = field)) {
-            viewModelScope.launch {
-                settingsRepository.setVisible(
-                    field = field,
-                    visible = field in state.hiddenFields,
-                )
-            }
+            settingsRepository.setVisible(
+                field = field,
+                visible = field in state.hiddenFields,
+            )
         }
     }
 
     override fun onShowAllFields() {
-        viewModelScope.launch { settingsRepository.showAll() }
+        settingsRepository.showAll()
     }
 
     override fun onSplitApply(length: TrainingSplitLength) {

@@ -15,13 +15,13 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             implementation(project(":data:local"))
+            implementation(project(":core:settings"))
             implementation(project(":core:util"))
             implementation(project(":core:annotation"))
             implementation(project(":core:navigation"))
             implementation(project(":core:base"))
             implementation(project(":uikit"))
             implementation(compose.components.resources)
-            implementation(libs.multiplatform.settings)
         }
         commonTest.dependencies {
             implementation(libs.kotlinx.coroutines.core)

@@ -16,13 +16,9 @@ import by.rowing.sanbaiteam.athlete.data.local.AthleteWeightDao
 import by.rowing.sanbaiteam.core.data.local.RowingDatabase.Companion.DATABASE_VERSION
 import by.rowing.sanbaiteam.training.data.entity.SavedTrainingFilterEntity
 import by.rowing.sanbaiteam.training.data.entity.TrainingAthletePieceEntity
-import by.rowing.sanbaiteam.training.data.entity.TrainingDetailHiddenFieldEntity
 import by.rowing.sanbaiteam.training.data.entity.TrainingEntity
-import by.rowing.sanbaiteam.training.data.entity.TrainingWorkDisplaySettingEntity
 import by.rowing.sanbaiteam.training.data.local.SavedTrainingFilterDao
 import by.rowing.sanbaiteam.training.data.local.TrainingDao
-import by.rowing.sanbaiteam.training.data.local.TrainingDetailHiddenFieldDao
-import by.rowing.sanbaiteam.training.data.local.TrainingWorkDisplaySettingDao
 
 @Database(
     entities = [
@@ -32,8 +28,6 @@ import by.rowing.sanbaiteam.training.data.local.TrainingWorkDisplaySettingDao
         TrainingEntity::class,
         TrainingAthletePieceEntity::class,
         SavedTrainingFilterEntity::class,
-        TrainingWorkDisplaySettingEntity::class,
-        TrainingDetailHiddenFieldEntity::class,
     ],
     version = DATABASE_VERSION,
     exportSchema = false
@@ -46,12 +40,10 @@ internal abstract class RowingDatabase : RoomDatabase() {
     abstract fun athleteWeightDao(): AthleteWeightDao
     abstract fun trainingDao(): TrainingDao
     abstract fun savedTrainingFilterDao(): SavedTrainingFilterDao
-    abstract fun trainingWorkDisplaySettingDao(): TrainingWorkDisplaySettingDao
-    abstract fun trainingDetailHiddenFieldDao(): TrainingDetailHiddenFieldDao
 
     companion object {
 
-        const val DATABASE_VERSION = 6
+        const val DATABASE_VERSION = 7
         const val DATABASE_NAME = "rowing_database"
 
         val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -84,7 +76,7 @@ internal abstract class RowingDatabase : RoomDatabase() {
             override fun migrate(connection: SQLiteConnection) {
                 connection.execSQL(
                     """
-                    CREATE TABLE IF NOT EXISTS `${TrainingWorkDisplaySettingDao.TABLE_TRAINING_WORK_DISPLAY_SETTING}` (
+                    CREATE TABLE IF NOT EXISTS `training_work_display_setting` (
                         `pieceType` TEXT NOT NULL,
                         `mode` TEXT NOT NULL,
                         PRIMARY KEY(`pieceType`)
@@ -98,7 +90,7 @@ internal abstract class RowingDatabase : RoomDatabase() {
             override fun migrate(connection: SQLiteConnection) {
                 connection.execSQL(
                     """
-                    CREATE TABLE IF NOT EXISTS `${TrainingDetailHiddenFieldDao.TABLE_TRAINING_DETAIL_HIDDEN_FIELD}` (
+                    CREATE TABLE IF NOT EXISTS `training_detail_hidden_field` (
                         `field` TEXT NOT NULL,
                         PRIMARY KEY(`field`)
                     )
@@ -130,7 +122,21 @@ internal abstract class RowingDatabase : RoomDatabase() {
             }
         }
 
-        val MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(connection: SQLiteConnection) {
+                connection.execSQL("DROP TABLE IF EXISTS `training_detail_hidden_field`")
+                connection.execSQL("DROP TABLE IF EXISTS `training_work_display_setting`")
+            }
+        }
+
+        val MIGRATIONS = arrayOf(
+            MIGRATION_1_2,
+            MIGRATION_2_3,
+            MIGRATION_3_4,
+            MIGRATION_4_5,
+            MIGRATION_5_6,
+            MIGRATION_6_7,
+        )
     }
 }
 

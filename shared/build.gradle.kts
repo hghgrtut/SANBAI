@@ -17,6 +17,7 @@ kotlin {
             implementation(project(":core:navigation"))
             implementation(project(":core:base"))
             implementation(project(":core:file"))
+            implementation(project(":core:settings"))
             implementation(project(":data:local"))
             implementation(project(":data:backup"))
             implementation(project(":feature:calculator"))

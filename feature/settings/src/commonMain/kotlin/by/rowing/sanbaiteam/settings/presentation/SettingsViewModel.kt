@@ -49,12 +49,10 @@ internal class SettingsViewModel(
         pieceType: TrainingPieceType,
         mode: TrainingWorkDisplayMode,
     ) {
-        viewModelScope.launch {
-            workDisplayRepository.setMode(
-                pieceType = pieceType,
-                mode = mode,
-            )
-        }
+        workDisplayRepository.setMode(
+            pieceType = pieceType,
+            mode = mode,
+        )
     }
 
     override fun navigateBack() {

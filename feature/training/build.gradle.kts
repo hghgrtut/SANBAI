@@ -15,6 +15,7 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             implementation(project(":data:local"))
+            implementation(project(":core:settings"))
             implementation(project(":core:util"))
             implementation(project(":core:annotation"))
             implementation(project(":core:file"))
@@ -33,6 +34,7 @@ kotlin {
         commonTest.dependencies {
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.kotlinx.coroutines.test)
+            implementation(libs.multiplatform.settings.test)
         }
     }
 }
