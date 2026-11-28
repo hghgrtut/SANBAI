@@ -394,9 +394,7 @@ private fun SyncDialog(
             TextButton(
                 onClick = actions::dismissSyncDialog,
                 enabled = !dialog.isBusy,
-            ) {
-                Text(text = stringResource(UikitRes.string.uikit_cancel))
-            }
+            ) { Text(text = stringResource(UikitRes.string.uikit_cancel)) }
         },
     )
 }
@@ -411,9 +409,7 @@ private fun SyncNotice(
         title = { Text(text = stringResource(Res.string.main_sync_notice_title)) },
         text = { Text(text = notice.resolve()) },
         confirmButton = {
-            TextButton(onClick = actions::dismissSyncNotice) {
-                Text(text = stringResource(UikitRes.string.uikit_ok))
-            }
+            TextButton(onClick = actions::dismissSyncNotice) { Text(text = stringResource(UikitRes.string.uikit_ok)) }
         },
     )
 }
