@@ -32,8 +32,7 @@ class BackupRepository(
     private val athletesRepository: AthletesRepository,
     private val athleteWeightDao: AthleteWeightDao,
     private val importStorage: TrainingImportStorage,
-    private val backupSerializer: BackupSerializer,
-    private val nowMillis: () -> Long = ::nowInMillis,
+    private val backupSerializer: BackupSerializer
 ) {
 
     suspend fun exportUnifiedBackup(
@@ -107,7 +106,7 @@ class BackupRepository(
             }
 
             SanbaiBackup(
-                exportedAtMillis = nowMillis(),
+                exportedAtMillis = nowInMillis(),
                 fromMillis = null,
                 toMillis = null,
                 athletes = backupAthletes,
@@ -116,13 +115,12 @@ class BackupRepository(
         }
 
     suspend fun import(text: String): BackupImportResult = withContext(Dispatchers.Default) {
-        val backup = backupSerializer.decode(text)
-        importBackup(backup = backup)
+        importBackup(backup = backupSerializer.decode(text))
     }
 
     suspend fun importBackup(backup: SanbaiBackup): BackupImportResult = withContext(Dispatchers.Default) {
         if (backup.kind != SanbaiBackup.KIND || backup.formatVersion != SanbaiBackup.FORMAT_VERSION) {
-            throw UnsupportedBackupFormatException(
+            throw IllegalArgumentException(
                 "Unsupported backup format: kind=${backup.kind}, formatVersion=${backup.formatVersion}"
             )
         }
@@ -232,7 +230,7 @@ class BackupRepository(
         }
 
         return SanbaiBackup(
-            exportedAtMillis = nowMillis(),
+            exportedAtMillis = nowInMillis(),
             fromMillis = fromMillis,
             toMillis = toMillis,
             athletes = backupAthletes,
@@ -360,7 +358,7 @@ class BackupRepository(
         athleteId: Long,
         weights: List<BackupWeight>,
     ): List<AthleteWeightEntity> {
-        val todayStartMillis = TimeUtils.startOfDayMillis(timeInMillis = nowMillis())
+        val todayStartMillis = TimeUtils.startOfDayMillis(timeInMillis = nowInMillis())
         return weights.mapNotNull { weight ->
             val dateMillis = TimeUtils.startOfDayMillis(timeInMillis = weight.dateMillis)
             AthleteWeightEntity(
@@ -368,8 +366,7 @@ class BackupRepository(
                 dateMillis = TimeUtils.noonOfDay(timeInMillis = dateMillis),
                 weightTenths = weight.weightTenths,
             ).takeIf {
-                dateMillis <= todayStartMillis &&
-                        weight.weightTenths in MIN_WEIGHT_TENTHS..MAX_WEIGHT_TENTHS
+                dateMillis <= todayStartMillis && weight.weightTenths in MIN_WEIGHT_TENTHS..MAX_WEIGHT_TENTHS
             }
         }.associateBy { it.dateMillis }.values.toList()
     }
@@ -563,11 +560,10 @@ class BackupRepository(
         val sourceBytes: ByteArray?,
     ) {
 
-        fun isDuplicateOf(other: TrainingSignature): Boolean =
-            type == other.type &&
-                    dayStartMillis == other.dayStartMillis &&
-                    pieces == other.pieces &&
-                    bytesEqual(sourceBytes, other.sourceBytes)
+        fun isDuplicateOf(other: TrainingSignature): Boolean = type == other.type &&
+                dayStartMillis == other.dayStartMillis &&
+                pieces == other.pieces &&
+                bytesEqual(sourceBytes, other.sourceBytes)
 
         private fun bytesEqual(
             first: ByteArray?,
