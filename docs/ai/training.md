@@ -40,7 +40,6 @@
 | `data/filter/SavedTrainingFilter.kt`, `SavedTrainingFilterSerializer.kt` | Сериализация фильтра для быстрых фильтров |
 | `data/models/...` | `FitLap/FitRecord/FitWorkout`, `TrainingChart*`, `Comparison*`, `TrainingDetailField`, `TrainingTransferResult` |
 | `data/trainingimport/*` | Парсеры FIT/CSV, FIT-декодер, контейнер `.fitpack`, `CsvWriter`, интерфейсы storage/reader |
-| `data/trainingtransfer/*` | JSON-бэкап (`TrainingBackupSerializer`), импорт/экспорт (`TrainingTransferRepository`), матчинг атлетов |
 | `di/TrainingModule.kt` | Koin: репозитории + все VM (`AddTrainingViewModel` — вручную из-за `importUri`) |
 
 ---
@@ -161,20 +160,26 @@ UI: `TrainingChartScreen` использует `MetricLineChart` (см. [uikit.m
 
 ---
 
-## 8. Бэкап / перенос
+## 8. Бэкап / экспорт выбранного
 
-`TrainingBackupSerializer` (JSON, `ignoreUnknownKeys`, `explicitNulls = false`, `FORMAT_VERSION = 2`):
-`TrainingBackup(formatVersion, athletes: [name, dateOfBirthMillis, isMale], trainings: [dateMillis, type, source?, sourceFileBase64?, sourceFileExtension?, pieces])`.
-`TrainingTransferRepository.exportSelectedBackup(ids)` / `importBackup(backup)` → `TrainingTransferResult(trainingsImported, athletesCreated)`; исходные файлы кодируются base64 и восстанавливаются в storage.
-Атлеты сопоставляются `TrainingTransferAthleteMatcher.matchBackupAthletesToExisting` (совпадение по данным, не по id).
-UI: экспорт/импорт в `ListTrainingScreen` через `rememberCreateTextFileLauncher` / `rememberOpenTextFileLauncher` из `core:file`; запись/чтение — `TextFileAccess`; уведомления — `UiText`.
+Единый формат — `sanbai-backup` v1 в `data:backup`:
+`SanbaiBackup(kind="sanbai-backup", formatVersion=1, exportedAtMillis, fromMillis, toMillis, athletes[], trainings[])`.
+`BackupSerializer` (JSON, `ignoreUnknownKeys`, `explicitNulls = false`)
+`BackupRepository`: `exportUnifiedBackup(from, to)` (главный экран), `exportSelectedTrainings(ids)`,
+`exportSelectedAthletes(ids)`, `import(text)` → `BackupImportResult`.
+Исходные файлы кодируются base64 и восстанавливаются через `TrainingImportStorage` (контракт в `data:local`); спортсмены
+сопоставляются по нормализованному имени + дате рождения.
+UI: на главном — диалог диапазона и импорт; в списках — только экспорт выделенного. Файлы —
+`rememberCreateTextFileLauncher` (`core:file`), запись — `TextFileAccess`, уведомления — `UiText`.
+Импорт доступен только на главном экране; в тулбарах списков его нет.
 
 ---
 
 ## 9. Строки и ресурсы
 
 `feature/training/src/commonMain/composeResources/values/strings.xml` (~220 строк), пакет `by.rowing.sanbaiteam.training.resources`.
-Префиксы: `training_*` (список/фильтры/деталь/график/сравнение), `add_training_*` (форма и импорт), `training_transfer_*` (бэкап), `training_quick_filter_*`.
+Префиксы: `training_*` (список/фильтры/деталь/график/сравнение), `add_training_*` (форма и импорт),
+`training_export_*` (экспорт выбранного), `training_quick_filter_*`.
 Подписи типов тренировок лежат в `data/local/src/commonMain/composeResources/values/strings.xml` (`TrainingPieceType.uiResId`).
 
 ---
@@ -186,10 +191,13 @@ UI: экспорт/импорт в `ListTrainingScreen` через `rememberCrea
 | Добавить показатель отрезка | `TrainingDetailField` (enum) → `TrainingAthletePieceEntity` (+миграция) → `TrainingDetailPiece` → `TrainingRepository.getTrainingDetail` → `TrainingPieceCard`/`TrainingDetailSettingsDialog` |
 | Изменить формат времени/темпа в детали | `TrainingRepository.buildDetailPieces` (строки) или `RowingTimeFormat` (общий формат) |
 | Новый формат импорта | `TrainingImportSource` + парсер (`TrainingImportParser`) → `TrainingImportParsers` → при необходимости `TrainingChartReader` (для графиков) |
-| Новый фильтр | `TrainingFilter` + `TrainingFilterParameter` (без параметра не активируется) → `TrainingFilterMatcher` → `TrainingFiltersPanel`/шитья → `TrainingFilterTimeParser`/сериализатор |
 | Новый экран в тренировках | `TrainingNavigation` → `TrainingNavGraphProvider` → `TrainingModule` → см. чек-лист в [PROJECT_MAP.md](PROJECT_MAP.md) |
 | Изменить расчёт сравнения | `TrainingComparisonCalculator`/`TrainingPieceMatcher` (+ `ComparisonMetric`, `TrainingComparisonCalculatorTest`, `TrainingPieceMatcherTest`) |
 | Изменить сплиты | `TrainingSplitCalculator` (+ `TrainingSplitCalculatorTest`) |
 | Дашборд | `TrainingDashboardImpl` (`data/dashboard/TrainingDashboard.kt`) |
 
-Тесты: `feature/training/src/commonTest/kotlin/by/rowing/sanbaiteam/training/` — `data/repository/*Test.kt` (+ фейки DAO и `TrainingRepositoryTestFactory`), `data/trainingimport/*Test.kt` (+ `FitTestSupport`), `data/chart/`, `data/comparison/`, `data/trainingtransfer/`, `presentation/filter/`, `presentation/detail/compose/ComparisonFormatTest.kt`, `presentation/chart/models/TrainingChartValueBoundsTest.kt`, `presentation/add/AddTrainingValidationTest.kt`.
+Тесты: `feature/training/src/commonTest/kotlin/by/rowing/sanbaiteam/training/` — `data/repository/*Test.kt` (+ фейки DAO
+и `TrainingRepositoryTestFactory`), `data/trainingimport/*Test.kt` (+ `FitTestSupport`), `data/chart/`,
+`data/comparison/`, `presentation/filter/`, `presentation/detail/compose/ComparisonFormatTest.kt`,
+`presentation/chart/models/TrainingChartValueBoundsTest.kt`, `presentation/add/AddTrainingValidationTest.kt`. Бэкап —
+`data/backup/src/commonTest/...`.
