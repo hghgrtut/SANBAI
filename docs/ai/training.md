@@ -8,38 +8,39 @@
 ## 1. Файлы по слоям
 
 ### Presentation
-| Пакет / файл                                                                                                                                                                                 | Что                                                                                                                                                                                                                   |
-|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `presentation/list/ListTrainingViewModel.kt`                                                                                                                                                 | Список: наблюдение, выделение/удаление, экспорт выбранного (`sanbai-backup`), фильтры                                                                                                                                 |
-| `presentation/list/models/ListTrainingState.kt`, `ListTrainingStateItem.kt`, `ListTrainingPieceItem.kt`                                                                                      | Состояние списка и элементы (элемент реализует `FilterableTraining`)                                                                                                                                                  |
-| `presentation/list/compose/ListTrainingScreen.kt`, `ListTrainingScreenActions.kt`                                                                                                            | UI списка: топ-бар с выбором, фильтры, FAB, диалоги                                                                                                                                                                   |
-| `presentation/add/AddTrainingViewModel.kt` (573 стр.)                                                                                                                                        | Ручной ввод + импорт файлов + сохранение                                                                                                                                                                              |
-| `presentation/add/AddTrainingState.kt`, `AddTrainingValidation.kt`, `AddTrainingScrollTarget.kt`                                                                                             | Черновики отрезков/экипажа, валидация (`validateAddTraining`), адреса автоскролла к ошибке                                                                                                                            |
-| `presentation/add/AddTrainingScreen.kt` (717 стр.)                                                                                                                                           | UI добавления (дата, тип, экипаж, отрезки, импорт)                                                                                                                                                                    |
-| `presentation/detail/TrainingDetailViewModel.kt`                                                                                                                                             | Загрузка детали, сравнение, сплиты, скрытые поля                                                                                                                                                                      |
-| `presentation/detail/models/TrainingDetailState.kt`, `TrainingDetailPiece.kt`                                                                                                                | Состояние/модель отрезка (готовые строки форматирования + `chartData` + `comparison`)                                                                                                                                 |
-| `presentation/detail/compose/TrainingDetailScreen.kt`, `TrainingPieceCard.kt`, `TrainingSplitTable.kt`, `TrainingDetailSettingsDialog.kt`, `ComparisonFormat.kt`, `TrainingDetailActions.kt` | UI детали и форматирование дельт (`formatSignedInt/Tenths/Seconds`)                                                                                                                                                   |
-| `presentation/comparison/*`                                                                                                                                                                  | Экран выбора тренировок для сравнения (`TrainingCompareScreen`, `TrainingCompareViewModel`) и `TrainingComparisonSelectionStore` (сессионный стейт)                                                                   |
-| `presentation/chart/*`                                                                                                                                                                       | Экран графика отрезка (`TrainingChartViewModel`, `TrainingChartState`, `TrainingChartValueBounds`)                                                                                                                    |
-| `presentation/filter/*`                                                                                                                                                                      | Движок фильтров: `TrainingFilter`, `TrainingFilterParameter`, `TrainingFilterMatcher`, `TrainingFilterTimeParser`, `TrainingFiltersController`, `FilterableTraining`, `models/*`, `compose/*` (панель, чипы, диалоги) |
-| `presentation/platform/TrainingPlatformComposables.kt`                                                                                                                                       | `expect`-пикеры: `rememberTrainingImportPicker`, `rememberTrainingDatePicker` (+ actual в android/ios); файловые диалоги — из `core:file`                                                                             |
-| `presentation/navigation/*`                                                                                                                                                                  | `TrainingNavigation`, `TrainingNavGraphProvider`                                                                                                                                                                      |
+| Пакет / файл | Что |
+|---|---|
+| `presentation/list/ListTrainingViewModel.kt` | Список: наблюдение, выделение/удаление, экспорт/импорт бэкапа, фильтры |
+| `presentation/list/models/ListTrainingState.kt`, `ListTrainingStateItem.kt`, `ListTrainingPieceItem.kt` | Состояние списка и элементы (элемент реализует `FilterableTraining`) |
+| `presentation/list/compose/ListTrainingScreen.kt`, `ListTrainingScreenActions.kt` | UI списка: топ-бар с выбором, фильтры, FAB, диалоги |
+| `presentation/add/AddTrainingViewModel.kt` (573 стр.) | Ручной ввод + импорт файлов + сохранение |
+| `presentation/add/AddTrainingState.kt`, `AddTrainingValidation.kt`, `AddTrainingScrollTarget.kt` | Черновики отрезков/экипажа, валидация (`validateAddTraining`), адреса автоскролла к ошибке |
+| `presentation/add/AddTrainingScreen.kt` (717 стр.) | UI добавления (дата, тип, экипаж, отрезки, импорт) |
+| `presentation/detail/TrainingDetailViewModel.kt` | Загрузка детали, сравнение, сплиты, скрытые поля |
+| `presentation/detail/models/TrainingDetailState.kt`, `TrainingDetailPiece.kt` | Состояние/модель отрезка (готовые строки форматирования + `chartData` + `comparison`) |
+| `presentation/detail/compose/TrainingDetailScreen.kt`, `TrainingPieceCard.kt`, `TrainingSplitTable.kt`, `TrainingDetailSettingsDialog.kt`, `ComparisonFormat.kt`, `TrainingDetailActions.kt` | UI детали и форматирование дельт (`formatSignedInt/Tenths/Seconds`) |
+| `presentation/comparison/*` | Экран выбора тренировок для сравнения (`TrainingCompareScreen`, `TrainingCompareViewModel`) и `TrainingComparisonSelectionStore` (сессионный стейт) |
+| `presentation/chart/*` | Экран графика отрезка (`TrainingChartViewModel`, `TrainingChartState`, `TrainingChartValueBounds`) |
+| `presentation/filter/*` | Движок фильтров: `TrainingFilter`, `TrainingFilterParameter`, `TrainingFilterMatcher`, `TrainingFilterTimeParser`, `TrainingFiltersController`, `FilterableTraining`, `models/*`, `compose/*` (панель, чипы, диалоги) |
+| `presentation/platform/TrainingPlatformComposables.kt` | `expect`-пикеры: `rememberTrainingImportPicker`, `rememberTrainingDatePicker` (+ actual в android/ios); файловые диалоги — из `core:file` |
+| `presentation/navigation/*` | `TrainingNavigation`, `TrainingNavGraphProvider` |
 
 ### Data
-| Файл                                                                     | Что                                                                                                               |
-|--------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------|
-| `data/repository/TrainingRepository.kt`                                  | Сохранение/удаление, наблюдение списка, деталь, данные графика; **маппинг в presentation-модели**                 |
-| `data/repository/SavedTrainingFiltersRepository.kt`                      | CRUD быстрых фильтров (payload = JSON)                                                                            |
-| `data/repository/TrainingDetailSettingsRepository.kt`                    | Скрытые показатели детали (в БД — только скрытые)                                                                 |
-| `data/chart/TrainingChartReader.kt`                                      | Чтение точек графика из сохранённого файла (FIT/RP3)                                                              |
-| `data/chart/TrainingSplitCalculator.kt`                                  | Расчёт сплитов по дистанции/времени из точек графика                                                              |
-| `data/chart/TrainingPower.kt`                                            | Оценка мощности Concept2 по скорости (`2.8*v^3` RowErg, `0.35*v^3` BikeErg); fallback, когда мощности нет в файле |
-| `data/comparison/TrainingComparisonCalculator.kt`                        | Сравнение базового отрезка со средним по выбранным тренировкам                                                    |
-| `data/dashboard/TrainingDashboard.kt`                                    | Дашборд: счётчик тренировок + 4 последних (`RECENT_TRAININGS_LIMIT = 4`)                                          |
-| `data/filter/SavedTrainingFilter.kt`, `SavedTrainingFilterSerializer.kt` | Сериализация фильтра для быстрых фильтров                                                                         |
-| `data/models/...`                                                        | `FitLap/FitRecord/FitWorkout`, `TrainingChart*`, `Comparison*`, `TrainingDetailField`                             |
-| `data/trainingimport/*`                                                  | Парсеры FIT/CSV, FIT-декодер, контейнер `.fitpack`, `CsvWriter`, `TrainingFileReader`                             |
-| `di/TrainingModule.kt`                                                   | Koin: репозитории + все VM (`AddTrainingViewModel` — вручную из-за `importUri`)                                   |
+| Файл | Что |
+|---|---|
+| `data/repository/TrainingRepository.kt` | Сохранение/удаление, наблюдение списка, деталь, данные графика; **маппинг в presentation-модели** |
+| `data/repository/SavedTrainingFiltersRepository.kt` | CRUD быстрых фильтров (payload = JSON) |
+| `data/repository/TrainingDetailSettingsRepository.kt` | Скрытые показатели детали (в БД — только скрытые) |
+| `data/chart/TrainingChartReader.kt` | Чтение точек графика из сохранённого файла (FIT/RP3) |
+| `data/chart/TrainingSplitCalculator.kt` | Расчёт сплитов по дистанции/времени из точек графика |
+| `data/chart/TrainingPower.kt` | Оценка мощности Concept2 по скорости (`2.8*v^3` RowErg, `0.35*v^3` BikeErg); fallback, когда мощности нет в файле |
+| `data/comparison/TrainingComparisonCalculator.kt` | Сравнение базового отрезка со средним по выбранным тренировкам |
+| `data/comparison/TrainingPieceMatcher.kt` | Сопоставление отрезков по длительности (время/дистанция, допуск), когда их количество различается |
+| `data/dashboard/TrainingDashboard.kt` | Дашборд: счётчик тренировок + 4 последних (`RECENT_TRAININGS_LIMIT = 4`) |
+| `data/filter/SavedTrainingFilter.kt`, `SavedTrainingFilterSerializer.kt` | Сериализация фильтра для быстрых фильтров |
+| `data/models/...` | `FitLap/FitRecord/FitWorkout`, `TrainingChart*`, `Comparison*`, `TrainingDetailField`, `TrainingTransferResult` |
+| `data/trainingimport/*` | Парсеры FIT/CSV, FIT-декодер, контейнер `.fitpack`, `CsvWriter`, интерфейсы storage/reader |
+| `di/TrainingModule.kt` | Koin: репозитории + все VM (`AddTrainingViewModel` — вручную из-за `importUri`) |
 
 ---
 
@@ -82,7 +83,10 @@ FIT-декодер: `FitDecoderImpl.kt` (`ByteReader`, `FileHeader`, разбо�
 - средняя мощность отрезка: `chartData.average`PowerWatts` из файла (FIT `record.power`; RP3 — `avg_power`/
   `avg_calculated_power` последнего гребка, иначе среднее по `power`), иначе fallback `TrainingPower.estimatedWatts` для
   Concept2 Row/Bike; для RP3/воды/WattBike без мощности в файле — `null`;
-- `comparison` — `TrainingComparisonCalculator.compare(base, compared)` по тому же `order`;
+- `comparison` — `TrainingComparisonCalculator.compare(base, compared)`. Отрезки сравниваемой тренировки берутся
+  из того же `order`; если количество отрезков различается, они предварительно сопоставляются по длительности
+  (`TrainingPieceMatcher`: время ±5 с или дистанция ±5 м, с сохранением порядка, лишние отрезки отбрасываются).
+  Если полное сопоставление не удалось — откат к текущей логике по `order`;
 - строки форматируются здесь: `RowingTimeFormat.formatDuration/formatPace`, `formatTenths`, `PersonalBestPercent.format`.
 
 Состояние `TrainingDetailState`: `pieces`, `comparedTrainingIds`, `expandedComparisonOrders`, `splitLength`, `splitsByOrder`, `hiddenFields`, `showSettingsDialog`.
@@ -123,6 +127,10 @@ UI: `TrainingChartScreen` использует `MetricLineChart` (см. [uikit.m
 - `TrainingComparisonCalculator.compare(base: ComparablePiece, compared: List<ComparablePiece>)` → `PieceComparison(comparedTrainingsCount, metrics)`.
   `ComparisonMetric`: DISTANCE, TIME, PACE, AVG_POWER, STROKE_RATE, AVG/MAX/RECOVERY_HEART_RATE, LACTATE, PERCENT_OF_PB.
   Для каждого показателя — `MetricComparison` (база, среднее, дельта, тренд `ComparisonTrend`), проценты считаются по среднему.
+- Сопоставление отрезков — `TrainingPieceMatcher.match(base, compared)` в `TrainingRepository.getTrainingDetail`: при равном
+  количестве отрезков — по `order` (как раньше); при разном — LCS по длительности с сохранением порядка. Отрезки равны,
+  если время отличается не больше чем на 5 с или дистанция — не больше чем на 5 м. Если меньшую тренировку полностью
+  сопоставить не удалось, для неё используется откат к `order`. Лишние отрезки сравниваемой тренировки в среднее не попадают.
 - UI: `TrainingDetailPiece.comparison` → раскрывающиеся блоки в `TrainingPieceCard`/`TrainingSplitTable`; дельты — `ComparisonFormat.kt` (`formatSignedInt/Tenths/Seconds`).
 
 ---
@@ -156,8 +164,7 @@ UI: `TrainingChartScreen` использует `MetricLineChart` (см. [uikit.m
 
 Единый формат — `sanbai-backup` v1 в `data:backup`:
 `SanbaiBackup(kind="sanbai-backup", formatVersion=1, exportedAtMillis, fromMillis, toMillis, athletes[], trainings[])`.
-`BackupSerializer` (JSON, `ignoreUnknownKeys`, `explicitNulls = false`) бросает `UnsupportedBackupFormatException` для
-чужих/старых форматов.
+`BackupSerializer` (JSON, `ignoreUnknownKeys`, `explicitNulls = false`)
 `BackupRepository`: `exportUnifiedBackup(from, to)` (главный экран), `exportSelectedTrainings(ids)`,
 `exportSelectedAthletes(ids)`, `import(text)` → `BackupImportResult`.
 Исходные файлы кодируются base64 и восстанавливаются через `TrainingImportStorage` (контракт в `data:local`); спортсмены
@@ -179,15 +186,15 @@ UI: на главном — диалог диапазона и импорт; в 
 
 ## 10. Типовые задачи
 
-| Задача                                 | Куда идти                                                                                                                                                                                     |
-|----------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Добавить показатель отрезка            | `TrainingDetailField` (enum) → `TrainingAthletePieceEntity` (+миграция) → `TrainingDetailPiece` → `TrainingRepository.getTrainingDetail` → `TrainingPieceCard`/`TrainingDetailSettingsDialog` |
-| Изменить формат времени/темпа в детали | `TrainingRepository.buildDetailPieces` (строки) или `RowingTimeFormat` (общий формат)                                                                                                         |
-| Новый формат импорта                   | `TrainingImportSource` + парсер (`TrainingImportParser`) → `TrainingImportParsers` → при необходимости `TrainingChartReader` (для графиков)                                                   || Новый фильтр | `TrainingFilter` + `TrainingFilterParameter` (без параметра не активируется) → `TrainingFilterMatcher` → `TrainingFiltersPanel`/шитья → `TrainingFilterTimeParser`/сериализатор |
-| Новый экран в тренировках              | `TrainingNavigation` → `TrainingNavGraphProvider` → `TrainingModule` → см. чек-лист в [PROJECT_MAP.md](PROJECT_MAP.md)                                                                        |
-| Изменить расчёт сравнения              | `TrainingComparisonCalculator` (+ `ComparisonMetric`, `TrainingComparisonCalculatorTest`)                                                                                                     |
-| Изменить сплиты                        | `TrainingSplitCalculator` (+ `TrainingSplitCalculatorTest`)                                                                                                                                   |
-| Дашборд                                | `TrainingDashboardImpl` (`data/dashboard/TrainingDashboard.kt`)                                                                                                                               |
+| Задача | Куда идти |
+|---|---|
+| Добавить показатель отрезка | `TrainingDetailField` (enum) → `TrainingAthletePieceEntity` (+миграция) → `TrainingDetailPiece` → `TrainingRepository.getTrainingDetail` → `TrainingPieceCard`/`TrainingDetailSettingsDialog` |
+| Изменить формат времени/темпа в детали | `TrainingRepository.buildDetailPieces` (строки) или `RowingTimeFormat` (общий формат) |
+| Новый формат импорта | `TrainingImportSource` + парсер (`TrainingImportParser`) → `TrainingImportParsers` → при необходимости `TrainingChartReader` (для графиков) |
+| Новый экран в тренировках | `TrainingNavigation` → `TrainingNavGraphProvider` → `TrainingModule` → см. чек-лист в [PROJECT_MAP.md](PROJECT_MAP.md) |
+| Изменить расчёт сравнения | `TrainingComparisonCalculator`/`TrainingPieceMatcher` (+ `ComparisonMetric`, `TrainingComparisonCalculatorTest`, `TrainingPieceMatcherTest`) |
+| Изменить сплиты | `TrainingSplitCalculator` (+ `TrainingSplitCalculatorTest`) |
+| Дашборд | `TrainingDashboardImpl` (`data/dashboard/TrainingDashboard.kt`) |
 
 Тесты: `feature/training/src/commonTest/kotlin/by/rowing/sanbaiteam/training/` — `data/repository/*Test.kt` (+ фейки DAO
 и `TrainingRepositoryTestFactory`), `data/trainingimport/*Test.kt` (+ `FitTestSupport`), `data/chart/`,
