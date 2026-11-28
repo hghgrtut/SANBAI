@@ -6,7 +6,6 @@ import by.rowing.sanbaiteam.athlete.domain.weight.AthleteWeightInput
 import by.rowing.sanbaiteam.athlete.presentation.navigation.AthletesNavGraphProvider
 import by.rowing.sanbaiteam.backup.data.repository.BackupRepository
 import by.rowing.sanbaiteam.backup.data.serializer.BackupSerializer
-import by.rowing.sanbaiteam.backup.data.serializer.UnsupportedBackupFormatException
 import by.rowing.sanbaiteam.calculator.presentation.navigation.CalculatorNavGraphProvider
 import by.rowing.sanbaiteam.core.file.TextFileAccess
 import by.rowing.sanbaiteam.core.presentation.compose.ComposeNavigator
@@ -347,7 +346,7 @@ internal class MainViewModel(
                 },
                 onFailure = { error ->
                     UiText.of(
-                        if (error is UnsupportedBackupFormatException) {
+                        if (error is IllegalArgumentException) {
                             Res.string.main_sync_import_unsupported
                         } else {
                             Res.string.main_sync_import_error

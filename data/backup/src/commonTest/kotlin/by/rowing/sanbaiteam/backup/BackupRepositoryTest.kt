@@ -9,7 +9,6 @@ import by.rowing.sanbaiteam.backup.data.model.BackupWeight
 import by.rowing.sanbaiteam.backup.data.model.SanbaiBackup
 import by.rowing.sanbaiteam.backup.data.repository.BackupRepository
 import by.rowing.sanbaiteam.backup.data.serializer.BackupSerializer
-import by.rowing.sanbaiteam.backup.data.serializer.UnsupportedBackupFormatException
 import by.rowing.sanbaiteam.core.util.TimeUtils
 import by.rowing.sanbaiteam.training.data.entity.TrainingAthletePieceEntity
 import by.rowing.sanbaiteam.training.data.entity.TrainingEntity
@@ -154,10 +153,10 @@ internal class BackupRepositoryTest {
     fun `import rejects old formats`() = runTest {
         val env = env()
 
-        assertFailsWith<UnsupportedBackupFormatException> {
+        assertFailsWith<IllegalStateException> {
             env.repository.import("""{"kind":"sanbai-athletes","formatVersion":1,"athletes":[]}""")
         }
-        assertFailsWith<UnsupportedBackupFormatException> {
+        assertFailsWith<IllegalStateException> {
             env.repository.import("""{"formatVersion":2,"athletes":[],"trainings":[]}""")
         }
     }
@@ -507,7 +506,6 @@ internal class BackupRepositoryTest {
         pieces: List<TrainingAthletePieceEntity> = emptyList(),
         weights: List<AthleteWeightEntity> = emptyList(),
         storage: FakeTrainingImportStorage = FakeTrainingImportStorage(),
-        now: Long = day3,
     ): TestEnv {
         val sharedWeights = weights.toMutableList()
         val trainingDao = FakeTrainingDao(
@@ -530,7 +528,6 @@ internal class BackupRepositoryTest {
                 athleteWeightDao = weightDao,
                 importStorage = storage,
                 backupSerializer = serializer,
-                nowMillis = { now },
             ),
         )
     }
