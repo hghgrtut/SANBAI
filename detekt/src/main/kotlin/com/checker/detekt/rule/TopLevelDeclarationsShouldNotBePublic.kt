@@ -102,7 +102,8 @@ internal class TopLevelDeclarationsShouldNotBePublic(config: Config) : Rule(conf
         return ignoredNames.any { it.matches(declarationName) }
     }
 
-    private companion object {
-        const val DESCRIPTION = "Top level declarations should not be public."
+    companion object {
+
+        private const val DESCRIPTION = "Top level declarations should not be public."
     }
 }

@@ -162,9 +162,10 @@ internal class Rp3CsvParserTest {
         "1.0", "2.0", "0", "\"$curve\"", strokeNumber.toString(), "100.0"
     ).joinToString(",")
 
-    private companion object {
-        const val DELTA = 0.0001
-        val HEADER = listOf(
+    companion object {
+
+        private const val DELTA = 0.0001
+        private val HEADER = listOf(
             "id", "workout_interval_id", "ref", "stroke_number", "power", "avg_power", "stroke_rate",
             "time", "stroke_length", "distance", "distance_per_stroke", "estimated_500m_time",
             "energy_per_stroke", "energy_sum", "pulse", "work_per_pulse", "peak_force", "peak_force_pos",

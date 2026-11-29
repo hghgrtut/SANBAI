@@ -99,8 +99,9 @@ internal class TrainingChartReaderRp3Test {
         assertEquals(205, data.averagePowerWatts)
     }
 
-    private companion object {
-        val RP3_CSV = """
+    companion object {
+
+        private val RP3_CSV = """
             id,workout_interval_id,stroke_number,stroke_rate,time,distance,estimated_500m_time,pulse
             ,1,1,20.0,1.0,10.0,120.0,100
             ,1,2,21.0,3.0,25.0,115.0,105
@@ -109,7 +110,7 @@ internal class TrainingChartReaderRp3Test {
             ,2,2,25.0,11.0,22.0,104.0,112
         """.trimIndent()
 
-        val RP3_CSV_WITH_POWER = """
+        private val RP3_CSV_WITH_POWER = """
             id,workout_interval_id,stroke_number,stroke_rate,time,distance,estimated_500m_time,pulse,power
             ,1,1,20.0,1.0,10.0,120.0,100,200
             ,1,2,21.0,3.0,25.0,115.0,105,210
@@ -117,7 +118,7 @@ internal class TrainingChartReaderRp3Test {
             ,2,1,24.0,10.0,10.0,105.0,110,300
         """.trimIndent()
 
-        val RP3_CSV_WITH_AVG_POWER = """
+        private val RP3_CSV_WITH_AVG_POWER = """
             id,workout_interval_id,stroke_number,stroke_rate,time,distance,estimated_500m_time,pulse,power,avg_power
             ,1,1,20.0,1.0,10.0,120.0,100,200,190
             ,1,2,21.0,3.0,25.0,115.0,105,220,205

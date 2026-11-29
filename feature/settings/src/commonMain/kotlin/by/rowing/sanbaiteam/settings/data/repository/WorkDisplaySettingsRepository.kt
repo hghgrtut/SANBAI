@@ -35,13 +35,13 @@ class WorkDisplaySettingsRepository(private val settings: Settings) {
                 ?: defaultMode(type = type)
         }
 
-    private companion object {
+    companion object {
 
-        const val KEY_PREFIX = "training_work_display_mode_"
+        private const val KEY_PREFIX = "training_work_display_mode_"
 
-        fun keyFor(pieceType: TrainingPieceType): String = "$KEY_PREFIX${pieceType.name}"
+        private fun keyFor(pieceType: TrainingPieceType): String = "$KEY_PREFIX${pieceType.name}"
 
-        fun defaultMode(type: TrainingPieceType): TrainingWorkDisplayMode =
+        private fun defaultMode(type: TrainingPieceType): TrainingWorkDisplayMode =
             if (type.isWater) TrainingWorkDisplayMode.METERS else TrainingWorkDisplayMode.MINUTES
     }
 }

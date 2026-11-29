@@ -26,21 +26,23 @@
 | `presentation/navigation/*` | `TrainingNavigation`, `TrainingNavGraphProvider` |
 
 ### Data
-| Файл | Что |
-|---|---|
-| `data/repository/TrainingRepository.kt` | Сохранение/удаление, наблюдение списка, деталь, данные графика; **маппинг в presentation-модели** |
-| `data/repository/SavedTrainingFiltersRepository.kt` | CRUD быстрых фильтров (payload = JSON) |
-| `data/repository/TrainingDetailSettingsRepository.kt` | Скрытые показатели детали (`multiplatform-settings`, ключ `training_detail_hidden_fields`; отсутствие = видим) |
-| `data/chart/TrainingChartReader.kt` | Чтение точек графика из сохранённого файла (FIT/RP3) |
-| `data/chart/TrainingSplitCalculator.kt` | Расчёт сплитов по дистанции/времени из точек графика |
-| `data/chart/TrainingPower.kt` | Оценка мощности Concept2 по скорости (`2.8*v^3` RowErg, `0.35*v^3` BikeErg); fallback, когда мощности нет в файле |
-| `data/comparison/TrainingComparisonCalculator.kt` | Сравнение базового отрезка со средним по выбранным тренировкам |
-| `data/comparison/TrainingPieceMatcher.kt` | Сопоставление отрезков по длительности (время/дистанция, допуск), когда их количество различается |
-| `data/dashboard/TrainingDashboard.kt` | Дашборд: счётчик тренировок + 4 последних (`RECENT_TRAININGS_LIMIT = 4`) |
-| `data/filter/SavedTrainingFilter.kt`, `SavedTrainingFilterSerializer.kt` | Сериализация фильтра для быстрых фильтров |
-| `data/models/...` | `FitLap/FitRecord/FitWorkout`, `TrainingChart*`, `Comparison*`, `TrainingDetailField`, `TrainingTransferResult` |
-| `data/trainingimport/*` | Парсеры FIT/CSV, FIT-декодер, контейнер `.fitpack`, `CsvWriter`, интерфейсы storage/reader |
-| `di/TrainingModule.kt` | Koin: репозитории + все VM (`AddTrainingViewModel` — вручную из-за `importUri`) |
+| Файл                                                                     | Что                                                                                                                                                               |
+|--------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `data/repository/TrainingRepository.kt`                                  | Сохранение/удаление, наблюдение списка, деталь, данные графика; **маппинг в presentation-модели**                                                                 |
+| `data/repository/SavedTrainingFiltersRepository.kt`                      | CRUD быстрых фильтров (payload = JSON)                                                                                                                            |
+| `data/repository/TrainingDetailSettingsRepository.kt`                    | Скрытые показатели детали (`multiplatform-settings`, ключ `training_detail_hidden_fields`; отсутствие = видим)                                                    |
+| `data/repository/RecentTrainingsFilterRepository.kt`                     | Фильтр блока «Последние тренировки» (`multiplatform-settings`, ключ `recent_trainings_filter`, JSON; битый payload/неизвестные типы = пустой фильтр)              |
+| `data/chart/TrainingChartReader.kt`                                      | Чтение точек графика из сохранённого файла (FIT/RP3)                                                                                                              |
+| `data/chart/TrainingSplitCalculator.kt`                                  | Расчёт сплитов по дистанции/времени из точек графика                                                                                                              |
+| `data/chart/TrainingPower.kt`                                            | Оценка мощности Concept2 по скорости (`2.8*v^3` RowErg, `0.35*v^3` BikeErg); fallback, когда мощности нет в файле                                                 |
+| `data/comparison/TrainingComparisonCalculator.kt`                        | Сравнение базового отрезка со средним по выбранным тренировкам                                                                                                    |
+| `data/comparison/TrainingPieceMatcher.kt`                                | Сопоставление отрезков по длительности (время/дистанция, допуск), когда их количество различается                                                                 |
+| `data/dashboard/TrainingDashboard.kt`                                    | Дашборд: счётчик тренировок (общий) + 4 последних с учётом `RecentTrainingsFilter` (`RECENT_TRAININGS_LIMIT = 4`); фасад `updateRecentFilter`/`resetRecentFilter` |
+| `data/dashboard/RecentTrainingsFilter.kt`                                | Публичный упрощённый фильтр главного экрана: спортсмены, типы, время/дистанция отрезка + маппинг в `TrainingFilter`                                               |
+| `data/filter/SavedTrainingFilter.kt`, `SavedTrainingFilterSerializer.kt` | Сериализация фильтра для быстрых фильтров                                                                                                                         |
+| `data/models/...`                                                        | `FitLap/FitRecord/FitWorkout`, `TrainingChart*`, `Comparison*`, `TrainingDetailField`, `TrainingTransferResult`                                                   |
+| `data/trainingimport/*`                                                  | Парсеры FIT/CSV, FIT-декодер, контейнер `.fitpack`, `CsvWriter`, интерфейсы storage/reader                                                                        |
+| `di/TrainingModule.kt`                                                   | Koin: репозитории + все VM (`AddTrainingViewModel` — вручную из-за `importUri`)                                                                                   |
 
 ---
 
@@ -148,6 +150,23 @@ UI: `TrainingChartScreen` использует `MetricLineChart` (см. [uikit.m
 - `TrainingFiltersController` — общая логика для списка и сравнения: открытие/закрытие шита, быстрые фильтры (создание/переименование/удаление/перезапись), каталог атлетов.
 - `TrainingFiltersState` (`presentation/filter/models/`) — общее состояние панели; персистятся только быстрые фильтры (`saved_training_filter`, JSON через `SavedTrainingFilterSerializer`).
 - UI панели: `TrainingFiltersPanel.kt` (598 стр.), `TrainingQuickFilters.kt`, `TrainingFilterActionButton.kt`, `TrainingFiltersActions.kt`.
+
+### Фильтр «Последние тренировки» (главный экран)
+
+Отдельный упрощённый фильтр только для блока последних тренировок; счётчик статистики и `trainingCount` не фильтруются.
+
+- `RecentTrainingsFilter` (`data/dashboard/RecentTrainingsFilter.kt`) — подмножество `TrainingFilter`: `athleteIds`,
+  `trainingTypes`, `pieceTimeRange`, `pieceDistanceRange`; лактат и диапазон дат не входят. Маппинги
+  `toTrainingFilter()` / `toRecentTrainingsFilter()` — `internal`.
+- `RecentTrainingsFilterRepository` — хранение в `multiplatform-settings` (ключ `recent_trainings_filter`, приватный
+  `@Serializable` payload, пустой фильтр удаляет ключ). Переживает перезапуск.
+- `TrainingDashboardImpl.observeDashboard()` объединяет список с фильтром и отдаёт `recentFilter` в
+  `TrainingDashboardData`.
+- UI: `presentation/filter/compose/RecentTrainingsFilterSheet.kt` — кнопка с бейджем (`RecentTrainingsFilterAction`)
+  и одна `ModalBottomSheet` с чипами + аккордеон-редактором выбранного параметра. «Применить» сохраняет черновик,
+  «Сбросить всё» сразу очищает сохранённый фильтр, закрытие без применения отбрасывает черновик.
+- Главный экран (`shared`): `MainUiState.recentFilter` / `isRecentFilterSheetVisible`, действия в `MainScreenActions`,
+  вьюмодель чистит id удалённых спортсменов из сохранённого фильтра.
 
 ---
 

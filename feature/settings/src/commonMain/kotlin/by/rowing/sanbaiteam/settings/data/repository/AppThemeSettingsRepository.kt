@@ -27,8 +27,8 @@ class AppThemeSettingsRepository(private val settings: Settings) {
         ?.let { stored -> AppThemeMode.entries.firstOrNull { mode -> mode.name == stored } }
         ?: AppThemeMode.AUTO
 
-    private companion object {
+    companion object {
 
-        const val KEY_THEME_MODE = "app_theme_mode"
+        private const val KEY_THEME_MODE = "app_theme_mode"
     }
 }

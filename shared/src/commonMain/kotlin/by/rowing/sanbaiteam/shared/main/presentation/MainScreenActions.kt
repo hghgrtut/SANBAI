@@ -1,5 +1,7 @@
 package by.rowing.sanbaiteam.shared.main.presentation
 
+import by.rowing.sanbaiteam.training.data.dashboard.RecentTrainingsFilter
+
 internal interface MainScreenActions {
 
     fun navigateToAthletesScreen()
@@ -33,7 +35,6 @@ internal interface MainScreenActions {
     fun openSyncDialog()
 
     fun dismissSyncDialog()
-
     fun changeSyncDateFrom(
         year: Int,
         month: Int,
@@ -55,6 +56,14 @@ internal interface MainScreenActions {
     fun onSyncImportFromHandle(handle: String)
 
     fun dismissSyncNotice()
+
+    fun openRecentFilterSheet()
+
+    fun dismissRecentFilterSheet()
+
+    fun applyRecentFilter(filter: RecentTrainingsFilter)
+
+    fun resetRecentFilter()
 
     companion object {
 
@@ -99,6 +108,10 @@ internal interface MainScreenActions {
             override fun onSyncExportToHandle(handle: String) {}
             override fun onSyncImportFromHandle(handle: String) {}
             override fun dismissSyncNotice() {}
+            override fun openRecentFilterSheet() {}
+            override fun dismissRecentFilterSheet() {}
+            override fun applyRecentFilter(filter: RecentTrainingsFilter) {}
+            override fun resetRecentFilter() {}
         }
     }
 }

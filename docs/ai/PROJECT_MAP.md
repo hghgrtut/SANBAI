@@ -44,22 +44,22 @@ app (Android: MainActivity, RowingApp, manifest, res)
 iosApp (Xcode) → framework Shared (shared/src/iosMain/.../MainViewController.kt)
 ```
 
-| Модуль | Назначение | Особенности |
-|---|---|---|
-| `app` | Android-обёртка | `MainActivity.kt`, `RowingApp.kt` (startKoin), тема/strings для Android |
-| `shared` | Корневой экран, навигационный хост, DI приложения | `App.kt` — единственный NavHost; `publicResClass = true` |
-| `core/navigation` | Обёртка над navigation-compose | `composable<T, VM>` + авто-`BackHandler` для `NavigateBackAware` |
-| `core/base` | Базовая ViewModel | `ComposeBaseViewModel<T>` + `changeState {}` |
-| `core/file` | Общий файловый слой | `TextFileAccess` (Android URI / iOS путь), `rememberCreateTextFileLauncher`, `rememberOpenTextFileLauncher`, `rememberOpenFilesLauncher` |
-| `core/util` | Форматтеры и расчёты | Всё, что связано с `m:ss.t`, темпом, датами, % от PB |
-| `core/annotation` | `@AllowDetektPublic` | Пометка намеренно публичных top-level объявлений |
-| `data/backup`        | Единый бэкап `sanbai-backup` v1                                                 | `BackupRepository`/`BackupSerializer`; зависит от `data:local`, обратной зависимости нет                                                 |
-| `data/local` | Room + DAO + entities + `AthletesRepository` | Версия БД = 6, миграции внутри `RowingDatabase` |
-| `uikit` | Дизайн-система | `Spacing`, `ColorPalette`, `TypographyPalette`, `Button`, `TextField`… |
-| `feature/training` | Самый большой домен | Импорт FIT/CSV, графики, сплиты, сравнение, фильтры, бэкап |
-| `feature/athlete` | Список/добавление/деталь спортсмена | PB-рекорды по типам лодок, история веса и график среднего веса |
-| `feature/settings` | Настройки темы оформления и отображения объёма | Тема (`AUTO/LIGHT/DARK`) и режим метров/минут по типу тренировки |
-| `feature/calculator` | Калькулятор % от рекорда ↔ темп | Только одна вьюмодель, без `*Actions`-интерфейса (легаси) |
+| Модуль               | Назначение                                        | Особенности                                                                                                                              |
+|----------------------|---------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------|
+| `app`                | Android-обёртка                                   | `MainActivity.kt`, `RowingApp.kt` (startKoin), тема/strings для Android                                                                  |
+| `shared`             | Корневой экран, навигационный хост, DI приложения | `App.kt` — единственный NavHost; `publicResClass = true`                                                                                 |
+| `core/navigation`    | Обёртка над navigation-compose                    | `composable<T, VM>` + авто-`BackHandler` для `NavigateBackAware`                                                                         |
+| `core/base`          | Базовая ViewModel                                 | `ComposeBaseViewModel<T>` + `changeState {}`                                                                                             |
+| `core/file`          | Общий файловый слой                               | `TextFileAccess` (Android URI / iOS путь), `rememberCreateTextFileLauncher`, `rememberOpenTextFileLauncher`, `rememberOpenFilesLauncher` |
+| `core/util`          | Форматтеры и расчёты                              | Всё, что связано с `m:ss.t`, темпом, датами, % от PB                                                                                     |
+| `core/annotation`    | `@AllowDetektPublic`                              | Пометка намеренно публичных top-level объявлений                                                                                         |
+| `data/backup`        | Единый бэкап `sanbai-backup` v1                   | `BackupRepository`/`BackupSerializer`; зависит от `data:local`, обратной зависимости нет                                                 |
+| `data/local`         | Room + DAO + entities + `AthletesRepository`      | Версия БД = 7, миграции внутри `RowingDatabase`                                                                                          |
+| `uikit`              | Дизайн-система                                    | `Spacing`, `ColorPalette`, `TypographyPalette`, `Button`, `TextField`…                                                                   |
+| `feature/training`   | Самый большой домен                               | Импорт FIT/CSV, графики, сплиты, сравнение, фильтры, бэкап                                                                               |
+| `feature/athlete`    | Список/добавление/деталь спортсмена               | PB-рекорды по типам лодок, история веса и график среднего веса                                                                           |
+| `feature/settings`   | Настройки темы оформления и отображения объёма    | Тема (`AUTO/LIGHT/DARK`) и режим метров/минут по типу тренировки                                                                         |
+| `feature/calculator` | Калькулятор % от рекорда ↔ темп                   | Только одна вьюмодель, без `*Actions`-интерфейса (легаси)                                                                                |
 
 ### Новый KMP-модуль
 
@@ -165,8 +165,10 @@ UI читает `viewModel.state` напрямую (это `@Composable` state),
 
 ## 6. Данные (Room)
 
-`data/local/src/commonMain/kotlin/by/rowing/sanbaiteam/core/data/local/RowingDatabase.kt` — версия 6, `exportSchema = false`, миграции в companion:
-`MIGRATION_1_2` (source-индексы в pieces), `2_3` (saved_training_filter), `3_4` (work display setting), `4_5` (hidden field), `5_6` (вес спортсмена).
+`data/local/src/commonMain/kotlin/by/rowing/sanbaiteam/core/data/local/RowingDatabase.kt` — версия 7,
+`exportSchema = false`, миграции в companion:
+`MIGRATION_1_2` (source-индексы в pieces), `2_3` (saved_training_filter), `3_4` (work display setting), `4_5` (hidden
+field), `5_6` (вес спортсмена), `6_7` (настройки из Room в `multiplatform-settings`).
 Новую схему: поднять `DATABASE_VERSION`, добавить `MIGRATION_N_N+1`, добавить в `MIGRATIONS`, entity — в список `@Database`.
 
 | Таблица | Entity | Ключевые поля |
@@ -185,7 +187,9 @@ DAO предоставляются Koin в `data/local/.../data/di/DataModule.kt
 Репозитории:
 - `AthletesRepository` — интерфейс в `data/local/.../athlete/data/repository/AthletesRepository.kt`, реализация `AthletesRepositoryImpl` в `feature/athlete/.../data/repository/`.
 - `TrainingRepository` (`feature/training/.../data/repository/TrainingRepository.kt`, `internal`) — сохранение/удаление/наблюдение списка, деталь, график; **строит presentation-модели** (`ListTrainingStateItem`, `TrainingDetailState`, `TrainingDetailPiece`).
-- `SavedTrainingFiltersRepository`, `TrainingDetailSettingsRepository` — `feature/training/.../data/repository/`.
+- `SavedTrainingFiltersRepository`, `TrainingDetailSettingsRepository`, `RecentTrainingsFilterRepository` —
+  `feature/training/.../data/repository/`. Фильтр главного экрана хранится в key-value (`recent_trainings_filter`), не в
+  Room.
 - `WorkDisplaySettingsRepository`, `AppThemeSettingsRepository` — `feature/settings/.../data/repository/`, хранятся в
   системном key-value (`multiplatform-settings`: SharedPreferences / NSUserDefaults), не в Room. Тема по умолчанию —
   `AUTO`.

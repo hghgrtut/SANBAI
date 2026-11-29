@@ -284,7 +284,7 @@ private fun TrainingTypesFilterSheet(
     actions: TrainingFiltersActions,
 ) {
     var selected by remember(filter.trainingTypes) { mutableStateOf(filter.trainingTypes) }
-    val labels = trainingTypeLabels()
+    val labels = TrainingPieceType.trainingTypeUiLabels()
 
     BottomSheet(
         onDismissRequest = actions::onFilterSheetDismiss,
@@ -537,7 +537,7 @@ internal fun TrainingFilterParameter.chipLabel(
 
     TrainingFilterParameter.TRAINING_TYPE -> when {
         filter.trainingTypes.isEmpty() -> stringResource(Res.string.training_filter_training_type)
-        filter.trainingTypes.size <= 2 -> trainingTypeLabels()
+        filter.trainingTypes.size <= 2 -> TrainingPieceType.trainingTypeUiLabels()
             .filterKeys { type -> type in filter.trainingTypes }
             .values
             .joinToString(separator = ", ")
@@ -590,10 +590,6 @@ private fun athleteChipLabel(
 
     else -> stringResource(Res.string.training_filter_athletes_count, athleteIds.size)
 }
-
-@Composable
-private fun trainingTypeLabels(): Map<TrainingPieceType, String> =
-    TrainingPieceType.entries.associateWith { type -> stringResource(type.uiResId) }
 
 private fun <T> Set<T>.toggled(value: T): Set<T> =
     if (value in this) this - value else this + value
