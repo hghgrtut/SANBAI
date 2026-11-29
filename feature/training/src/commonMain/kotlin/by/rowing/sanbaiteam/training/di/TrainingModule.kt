@@ -4,6 +4,7 @@ import by.rowing.sanbaiteam.athlete.domain.trainings.AthleteTrainingsCleaner
 import by.rowing.sanbaiteam.training.data.chart.TrainingChartReader
 import by.rowing.sanbaiteam.training.data.dashboard.TrainingDashboard
 import by.rowing.sanbaiteam.training.data.dashboard.TrainingDashboardImpl
+import by.rowing.sanbaiteam.training.data.repository.RecentTrainingsFilterRepository
 import by.rowing.sanbaiteam.training.data.repository.SavedTrainingFiltersRepository
 import by.rowing.sanbaiteam.training.data.repository.TrainingAthleteTrainingsCleaner
 import by.rowing.sanbaiteam.training.data.repository.TrainingDetailSettingsRepository
@@ -26,10 +27,11 @@ val trainingModule = module {
     singleOf(::TrainingChartReader)
     singleOf(::TrainingRepository)
     singleOf(::SavedTrainingFiltersRepository)
+    singleOf(::RecentTrainingsFilterRepository)
     singleOf(::TrainingDetailSettingsRepository)
     singleOf(::TrainingComparisonSelectionStore)
     singleOf(::TrainingAthleteTrainingsCleaner) bind AthleteTrainingsCleaner::class
-    single<TrainingDashboard> { TrainingDashboardImpl(repository = get()) }
+    singleOf(::TrainingDashboardImpl) bind TrainingDashboard::class
 
     viewModelOf(::ListTrainingViewModel)
     viewModelOf(::TrainingDetailViewModel)

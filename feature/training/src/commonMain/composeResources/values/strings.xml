@@ -30,6 +30,8 @@
     <string name="training_filter_date_range_value">%1$s–%2$s</string>
     <string name="training_filter_clear_parameter">Сбросить фильтр</string>
     <string name="training_filter_active_badge">Активных фильтров: %1$d</string>
+    <string name="training_recent_filter_title">Фильтр последних тренировок</string>
+    <string name="training_recent_filter_subtitle">Показывать в блоке «Последние тренировки»</string>
     <string name="training_filter_sheet_athletes_title">Спортсмены</string>
     <string name="training_filter_sheet_athletes_subtitle">Можно выбрать несколько</string>
     <string name="training_filter_sheet_types_title">Тип тренировки</string>

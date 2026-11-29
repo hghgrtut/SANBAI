@@ -64,6 +64,8 @@ import by.rowing.sanbaiteam.shared.resources.main_title
 import by.rowing.sanbaiteam.shared.resources.main_weight_athlete_label
 import by.rowing.sanbaiteam.shared.resources.main_weight_athlete_placeholder
 import by.rowing.sanbaiteam.training.data.dashboard.TrainingDashboardItem
+import by.rowing.sanbaiteam.training.presentation.filter.compose.RecentTrainingsFilterAction
+import by.rowing.sanbaiteam.training.presentation.filter.compose.RecentTrainingsFilterSheet
 import by.rowing.sanbaiteam.uikit.ComposePreviewWrapper
 import by.rowing.sanbaiteam.uikit.component.DateRangeFields
 import by.rowing.sanbaiteam.uikit.component.SectionHeader
@@ -84,6 +86,9 @@ import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.ui.tooling.preview.Preview
 import by.rowing.sanbaiteam.uikit.resources.Res as UikitRes
 
+private val ACCENT_BAR_HEIGHT = 48.dp
+private val EMPTY_ICON_SIZE = 32.dp
+private const val HEADER_SUBTITLE_ALPHA = 0.85f
 private const val LOADING_VALUE = "—"
 
 @Composable
@@ -152,6 +157,15 @@ private fun MainScreenContent(
         SyncNotice(
             notice = notice,
             actions = actions,
+        )
+    }
+    if (state.isRecentFilterSheetVisible) {
+        RecentTrainingsFilterSheet(
+            filter = state.recentFilter,
+            athleteCatalog = state.athletes,
+            onDismiss = actions::dismissRecentFilterSheet,
+            onApply = actions::applyRecentFilter,
+            onReset = actions::resetRecentFilter,
         )
     }
 }
@@ -423,7 +437,18 @@ private fun RecentTrainingsSection(
         SectionHeader(
             title = stringResource(Res.string.main_recent_trainings),
             trailing = if (state.trainingsCount > 0) {
-                { ShowAllAction(onClick = actions::navigateToTrainingsScreen) }
+                {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Spacing._2XS),
+                    ) {
+                        RecentTrainingsFilterAction(
+                            activeCount = state.recentFilter.activeParametersCount,
+                            onClick = actions::openRecentFilterSheet,
+                        )
+                        ShowAllAction(onClick = actions::navigateToTrainingsScreen)
+                    }
+                }
             } else {
                 null
             },
@@ -563,10 +588,6 @@ private fun EmptyRecentTrainings() {
         }
     }
 }
-
-private val ACCENT_BAR_HEIGHT = 48.dp
-private val EMPTY_ICON_SIZE = 32.dp
-private const val HEADER_SUBTITLE_ALPHA = 0.85f
 
 @Preview
 @Composable

@@ -1,6 +1,7 @@
 package by.rowing.sanbaiteam.shared.main.presentation
 
 import androidx.lifecycle.viewModelScope
+import by.rowing.sanbaiteam.athlete.data.model.AthleteItemModel
 import by.rowing.sanbaiteam.athlete.data.repository.AthletesRepository
 import by.rowing.sanbaiteam.athlete.domain.weight.AthleteWeightInput
 import by.rowing.sanbaiteam.athlete.presentation.navigation.AthletesNavGraphProvider
@@ -22,6 +23,7 @@ import by.rowing.sanbaiteam.shared.resources.main_sync_export_success
 import by.rowing.sanbaiteam.shared.resources.main_sync_import_error
 import by.rowing.sanbaiteam.shared.resources.main_sync_import_result
 import by.rowing.sanbaiteam.shared.resources.main_sync_import_unsupported
+import by.rowing.sanbaiteam.training.data.dashboard.RecentTrainingsFilter
 import by.rowing.sanbaiteam.training.data.dashboard.TrainingDashboard
 import by.rowing.sanbaiteam.training.presentation.navigation.TrainingNavGraphProvider
 import by.rowing.sanbaiteam.uikit.component.UiText
@@ -54,8 +56,13 @@ internal class MainViewModel(
                             athletes = athletes,
                             trainingsCount = trainings.trainingCount,
                             recentTrainings = trainings.recent,
+                            recentFilter = trainings.recentFilter,
                         )
                     }
+                    removeDeletedAthletesFromRecentFilter(
+                        filter = trainings.recentFilter,
+                        athletes = athletes,
+                    )
                 }
         }
     }
@@ -365,6 +372,33 @@ internal class MainViewModel(
 
     override fun dismissSyncNotice() {
         changeState { copy(syncNotice = null) }
+    }
+
+    override fun openRecentFilterSheet() {
+        changeState { copy(isRecentFilterSheetVisible = true) }
+    }
+
+    override fun dismissRecentFilterSheet() {
+        changeState { copy(isRecentFilterSheetVisible = false) }
+    }
+
+    override fun applyRecentFilter(filter: RecentTrainingsFilter) {
+        trainingDashboard.updateRecentFilter(filter = filter)
+        dismissRecentFilterSheet()
+    }
+
+    override fun resetRecentFilter() {
+        trainingDashboard.resetRecentFilter()
+    }
+
+    private fun removeDeletedAthletesFromRecentFilter(
+        filter: RecentTrainingsFilter,
+        athletes: List<AthleteItemModel>,
+    ) {
+        val knownIds = athletes.mapTo(mutableSetOf()) { athlete -> athlete.id }
+        trainingDashboard.updateRecentFilter(
+            filter = filter.copy(athleteIds = filter.athleteIds.filter { it in knownIds }.toSet())
+        )
     }
 
     companion object {

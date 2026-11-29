@@ -592,7 +592,7 @@ private fun athleteChipLabel(
 }
 
 @Composable
-private fun trainingTypeLabels(): Map<TrainingPieceType, String> =
+internal fun trainingTypeLabels(): Map<TrainingPieceType, String> =
     TrainingPieceType.entries.associateWith { type -> stringResource(type.uiResId) }
 
 private fun <T> Set<T>.toggled(value: T): Set<T> =
