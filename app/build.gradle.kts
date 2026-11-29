@@ -57,6 +57,7 @@ dependencies {
     implementation(project(":core:annotation"))
     implementation(project(":core:navigation"))
     implementation(project(":core:base"))
+    implementation(project(":core:settings"))
     implementation(project(":data:local"))
     implementation(project(":data:backup"))
     implementation(project(":feature:calculator"))

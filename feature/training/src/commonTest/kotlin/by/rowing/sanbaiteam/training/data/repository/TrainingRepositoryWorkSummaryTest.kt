@@ -1,11 +1,11 @@
 package by.rowing.sanbaiteam.training.data.repository
 
 import by.rowing.sanbaiteam.settings.data.repository.WorkDisplaySettingsRepository
-import by.rowing.sanbaiteam.training.data.FakeTrainingWorkDisplaySettingDao
 import by.rowing.sanbaiteam.training.data.entity.TrainingAthletePieceEntity
 import by.rowing.sanbaiteam.training.data.entity.TrainingEntity
 import by.rowing.sanbaiteam.training.data.entity.TrainingPieceType
 import by.rowing.sanbaiteam.training.data.entity.TrainingWorkDisplayMode
+import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -93,7 +93,7 @@ internal class TrainingRepositoryWorkSummaryTest {
 
     @Test
     fun `erg training can be switched to meters`() = runTest {
-        val settingsRepository = WorkDisplaySettingsRepository(FakeTrainingWorkDisplaySettingDao())
+        val settingsRepository = WorkDisplaySettingsRepository(MapSettings())
         val repository = repository(
             training = training(type = TrainingPieceType.CONCEPT_ROW_ERG),
             pieces = listOf(
@@ -126,7 +126,7 @@ internal class TrainingRepositoryWorkSummaryTest {
 
     @Test
     fun `boat training can be switched to minutes`() = runTest {
-        val settingsRepository = WorkDisplaySettingsRepository(FakeTrainingWorkDisplaySettingDao())
+        val settingsRepository = WorkDisplaySettingsRepository(MapSettings())
         val repository = repository(
             training = training(type = TrainingPieceType.SINGLE),
             pieces = listOf(
@@ -159,7 +159,7 @@ internal class TrainingRepositoryWorkSummaryTest {
 
     @Test
     fun `display mode change is reflected by a new list emission`() = runTest {
-        val settingsRepository = WorkDisplaySettingsRepository(FakeTrainingWorkDisplaySettingDao())
+        val settingsRepository = WorkDisplaySettingsRepository(MapSettings())
         val repository = repository(
             training = training(type = TrainingPieceType.CONCEPT_ROW_ERG),
             pieces = listOf(
@@ -186,7 +186,7 @@ internal class TrainingRepositoryWorkSummaryTest {
         training: TrainingEntity,
         pieces: List<TrainingAthletePieceEntity>,
         workDisplaySettingsRepository: WorkDisplaySettingsRepository =
-            WorkDisplaySettingsRepository(FakeTrainingWorkDisplaySettingDao()),
+            WorkDisplaySettingsRepository(MapSettings()),
     ) = testTrainingRepository(
         trainings = listOf(training),
         pieces = pieces,

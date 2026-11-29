@@ -4,6 +4,7 @@ import android.app.Application
 import by.rowing.sanbaiteam.athlete.di.athleteModule
 import by.rowing.sanbaiteam.backup.di.backupModule
 import by.rowing.sanbaiteam.calculator.di.calculatorModule
+import by.rowing.sanbaiteam.core.settings.di.coreSettingsModule
 import by.rowing.sanbaiteam.data.di.databaseModule
 import by.rowing.sanbaiteam.settings.di.settingsModule
 import by.rowing.sanbaiteam.shared.di.sharedAppModule
@@ -21,6 +22,7 @@ internal class RowingApp : Application() {
                 sharedAppModule,
                 athleteModule,
                 calculatorModule,
+                coreSettingsModule,
                 databaseModule,
                 backupModule,
                 trainingModule,

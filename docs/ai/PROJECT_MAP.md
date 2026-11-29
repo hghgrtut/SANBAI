@@ -12,7 +12,7 @@
 
 Kotlin Multiplatform + Compose Multiplatform (Android + iOS). UI на русском.
 Room (KMP) + Koin + JetBrains navigation-compose + kotlinx-serialization + kotlinx-datetime.
-Локальные настройки (тема) — `multiplatform-settings` (SharedPreferences / NSUserDefaults), не Room.
+Локальные настройки (тема, отображение) — `multiplatform-settings` (SharedPreferences / NSUserDefaults), не Room.
 
 Версии: Kotlin 2.4.21, Compose MP 1.10.0, AGP 9.4.1, Room 2.8.5, Koin 4.2.2, compileSdk 37, minSdk 25.
 Каталог версий — `gradle/libs.versions.toml` (там же `compileSdk`/`minSdk`/`targetSdk`/`jvmTarget`).
@@ -36,6 +36,7 @@ app (Android: MainActivity, RowingApp, manifest, res)
      ├─ core:navigation ─── ComposeNavigator, NavigationDestination, composable<>
      ├─ core:base ───────── ComposeBaseViewModel / ComposeStateHolder
      ├─ core:file ───────── TextFileAccess, системные JSON-пикеры файлов (Android/iOS)
+     ├─ core:settings ───── Koin-биндинг `Settings` (multiplatform-settings: SharedPreferences / NSUserDefaults)
      ├─ core:util ───────── форматтеры времени/чисел/дат, расчёты PB
      ├─ core:annotation ─── @AllowDetektPublic
      ├─ data:local ──────── Room-БД, entity, DAO, AthletesRepository (интерфейс), DataModule
@@ -176,17 +177,18 @@ UI читает `viewModel.state` напрямую (это `@Composable` state),
 | `table_training` | `training/data/entity/TrainingEntity.kt` | `id, dateMillis, type, sourceFileRelativePath` |
 | `table_training_athlete_piece` | `TrainingAthletePieceEntity.kt` | `trainingId, athleteId, order, distanceMeters, timeMillis, strokeRate, HR×3, lactate, sourceFileIndex, sourceIntervalIndex` |
 | `saved_training_filter` | `SavedTrainingFilterEntity.kt` | `name, payload(JSON TrainingFilter), createdAtMillis` |
-| `training_work_display_setting` | `TrainingWorkDisplaySettingEntity.kt` | `pieceType, mode(METERS/MINUTES)` |
-| `training_detail_hidden_field` | `TrainingDetailHiddenFieldEntity.kt` | `field` (имя `TrainingDetailField`) |
 
-DAO: `AthleteDao`, `AthletePersonalBestDao`, `AthleteWeightDao`, `TrainingDao` (транзакции сохранения/удаления, запросы pieces), `SavedTrainingFilterDao`, `TrainingWorkDisplaySettingDao`, `TrainingDetailHiddenFieldDao`.
+DAO: `AthleteDao`, `AthletePersonalBestDao`, `AthleteWeightDao`, `TrainingDao` (транзакции сохранения/удаления, запросы
+pieces), `SavedTrainingFilterDao`.
 DAO предоставляются Koin в `data/local/.../data/di/DataModule.kt` (`databaseModule` actual: Android/iOS).
 
 Репозитории:
 - `AthletesRepository` — интерфейс в `data/local/.../athlete/data/repository/AthletesRepository.kt`, реализация `AthletesRepositoryImpl` в `feature/athlete/.../data/repository/`.
 - `TrainingRepository` (`feature/training/.../data/repository/TrainingRepository.kt`, `internal`) — сохранение/удаление/наблюдение списка, деталь, график; **строит presentation-модели** (`ListTrainingStateItem`, `TrainingDetailState`, `TrainingDetailPiece`).
-- `SavedTrainingFiltersRepository`, `TrainingDetailSettingsRepository` — там же; `WorkDisplaySettingsRepository` — `feature/settings/.../data/repository/`.
-- `AppThemeSettingsRepository` (`feature/settings/.../data/repository/`) — тема приложения в системном key-value (`multiplatform-settings`: SharedPreferences / NSUserDefaults), не в Room; нет значения — `AUTO`.
+- `SavedTrainingFiltersRepository`, `TrainingDetailSettingsRepository` — `feature/training/.../data/repository/`.
+- `WorkDisplaySettingsRepository`, `AppThemeSettingsRepository` — `feature/settings/.../data/repository/`, хранятся в
+  системном key-value (`multiplatform-settings`: SharedPreferences / NSUserDefaults), не в Room. Тема по умолчанию —
+  `AUTO`.
 - `BackupRepository` + `BackupSerializer` (`data/backup/.../backup/data/`) — единый формат `sanbai-backup` v1:
   диапазонный экспорт, экспорт выбранных тренировок/спортсменов, импорт; `UnsupportedBackupFormatException` для чужих
   форматов.

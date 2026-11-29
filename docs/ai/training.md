@@ -30,7 +30,7 @@
 |---|---|
 | `data/repository/TrainingRepository.kt` | Сохранение/удаление, наблюдение списка, деталь, данные графика; **маппинг в presentation-модели** |
 | `data/repository/SavedTrainingFiltersRepository.kt` | CRUD быстрых фильтров (payload = JSON) |
-| `data/repository/TrainingDetailSettingsRepository.kt` | Скрытые показатели детали (в БД — только скрытые) |
+| `data/repository/TrainingDetailSettingsRepository.kt` | Скрытые показатели детали (`multiplatform-settings`, ключ `training_detail_hidden_fields`; отсутствие = видим) |
 | `data/chart/TrainingChartReader.kt` | Чтение точек графика из сохранённого файла (FIT/RP3) |
 | `data/chart/TrainingSplitCalculator.kt` | Расчёт сплитов по дистанции/времени из точек графика |
 | `data/chart/TrainingPower.kt` | Оценка мощности Concept2 по скорости (`2.8*v^3` RowErg, `0.35*v^3` BikeErg); fallback, когда мощности нет в файле |
@@ -155,6 +155,7 @@ UI: `TrainingChartScreen` использует `MetricLineChart` (см. [uikit.m
 
 `TrainingWorkDisplayMode { METERS, MINUTES }`, per `TrainingPieceType` (настройки — `feature/settings`).
 Дефолт: вода → метры, эргометры → минуты (`WorkDisplaySettingsRepository.modes`).
+Хранится в `multiplatform-settings` ключами `training_work_display_mode_<PIECE_TYPE>` (отсутствие ключа = дефолт).
 Формирование строки — `TrainingRepository.formatWorkSummary` (группы одинаковых значений: `"4×500м"`, `"3×2 мин"`, разделитель `" + "`).
 Минуты округляются до секунды; ровные минуты выводятся как `"N мин"`, иначе `m:ss`.
 

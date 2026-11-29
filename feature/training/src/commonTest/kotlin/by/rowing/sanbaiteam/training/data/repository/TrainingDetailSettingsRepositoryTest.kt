@@ -1,10 +1,8 @@
 package by.rowing.sanbaiteam.training.data.repository
 
-import by.rowing.sanbaiteam.training.data.FakeTrainingDetailHiddenFieldDao
 import by.rowing.sanbaiteam.training.data.models.detail.TrainingDetailField
 import by.rowing.sanbaiteam.training.data.models.detail.canToggle
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.test.runTest
+import com.russhwolf.settings.MapSettings
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -13,78 +11,85 @@ import kotlin.test.assertTrue
 internal class TrainingDetailSettingsRepositoryTest {
 
     @Test
-    fun `all fields are visible by default`() = runTest {
-        val repository = TrainingDetailSettingsRepository(dao = FakeTrainingDetailHiddenFieldDao())
+    fun `all fields are visible by default`() {
+        val repository = TrainingDetailSettingsRepository(settings = MapSettings())
 
-        assertTrue(repository.hiddenFields.first().isEmpty())
+        assertTrue(repository.hiddenFields.value.isEmpty())
     }
 
     @Test
-    fun `hidden field is stored and restored`() = runTest {
-        val repository = TrainingDetailSettingsRepository(dao = FakeTrainingDetailHiddenFieldDao())
+    fun `hidden field is stored and restored`() {
+        val settings = MapSettings()
+        val repository = TrainingDetailSettingsRepository(settings = settings)
 
         for (field in listOf(TrainingDetailField.MAX_HEART_RATE, TrainingDetailField.LACTATE)) {
             repository.setVisible(
                 field = field,
+                visible = false,
+            )
+        }
+
+        val restored = TrainingDetailSettingsRepository(settings = settings)
+        assertEquals(
+            setOf(TrainingDetailField.MAX_HEART_RATE, TrainingDetailField.LACTATE),
+            restored.hiddenFields.value,
+        )
+    }
+
+    @Test
+    fun `visible field is removed from hidden`() {
+        val settings = MapSettings()
+        TrainingDetailSettingsRepository(settings = settings).apply {
+            setVisible(
+                field = TrainingDetailField.LACTATE,
+                visible = false
+            )
+            setVisible(
+                field = TrainingDetailField.MAX_HEART_RATE,
                 visible = false
             )
         }
 
-        assertEquals(
-            setOf(TrainingDetailField.MAX_HEART_RATE, TrainingDetailField.LACTATE),
-            repository.hiddenFields.first(),
-        )
-    }
-
-    @Test
-    fun `visible field is removed from hidden`() = runTest {
-        val repository = TrainingDetailSettingsRepository(
-            dao = FakeTrainingDetailHiddenFieldDao(
-                hiddenFields = listOf(
-                    TrainingDetailField.LACTATE.name,
-                    TrainingDetailField.MAX_HEART_RATE.name,
-                )
-            )
-        )
-
+        val repository = TrainingDetailSettingsRepository(settings = settings)
         repository.setVisible(
             field = TrainingDetailField.LACTATE,
-            visible = true
+            visible = true,
         )
 
         assertEquals(
             setOf(TrainingDetailField.MAX_HEART_RATE),
-            repository.hiddenFields.first(),
+            repository.hiddenFields.value,
         )
     }
 
     @Test
-    fun `show all clears hidden fields`() = runTest {
-        val repository = TrainingDetailSettingsRepository(
-            dao = FakeTrainingDetailHiddenFieldDao(
-                hiddenFields = listOf(TrainingDetailField.LACTATE.name)
-            )
+    fun `show all clears hidden fields`() {
+        val settings = MapSettings()
+        val repository = TrainingDetailSettingsRepository(settings = settings)
+        repository.setVisible(
+            field = TrainingDetailField.LACTATE,
+            visible = false
         )
 
         repository.showAll()
 
-        assertTrue(repository.hiddenFields.first().isEmpty())
+        assertTrue(repository.hiddenFields.value.isEmpty())
+        assertTrue(TrainingDetailSettingsRepository(settings = settings).hiddenFields.value.isEmpty())
     }
 
     @Test
-    fun `unknown saved field is ignored`() = runTest {
-        val repository = TrainingDetailSettingsRepository(
-            dao = FakeTrainingDetailHiddenFieldDao(
-                hiddenFields = listOf(
-                    TrainingDetailField.MAX_HEART_RATE.name,
-                    "UNKNOWN_FIELD",
-                )
+    fun `unknown saved field is ignored`() {
+        val settings = MapSettings().apply {
+            putString(
+                "training_detail_hidden_fields",
+                "${TrainingDetailField.MAX_HEART_RATE.name},UNKNOWN_FIELD",
             )
-        )
+        }
+        val repository = TrainingDetailSettingsRepository(settings = settings)
 
         assertEquals(
             setOf(TrainingDetailField.MAX_HEART_RATE),
-            repository.hiddenFields.first(),
+            repository.hiddenFields.value,
         )
     }
 

@@ -3,36 +3,45 @@ package by.rowing.sanbaiteam.settings.data.repository
 import by.rowing.sanbaiteam.core.annotation.AllowDetektPublic
 import by.rowing.sanbaiteam.training.data.entity.TrainingPieceType
 import by.rowing.sanbaiteam.training.data.entity.TrainingWorkDisplayMode
-import by.rowing.sanbaiteam.training.data.entity.TrainingWorkDisplaySettingEntity
-import by.rowing.sanbaiteam.training.data.local.TrainingWorkDisplaySettingDao
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
+import com.russhwolf.settings.Settings
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * Хранит выбранный пользователем режим отображения объёма работы.
+ * Хранит выбранный пользователем режим отображения объёма работы в системном key-value хранилище.
  *
  * Отдаёт полную карту по всем типам тренировок: для типов без сохранённого
  * значения подставляется режим по умолчанию.
  */
 @AllowDetektPublic
-class WorkDisplaySettingsRepository(private val dao: TrainingWorkDisplaySettingDao) {
+class WorkDisplaySettingsRepository(private val settings: Settings) {
 
-    val modes: Flow<Map<TrainingPieceType, TrainingWorkDisplayMode>> = dao.observeAll().map { entities ->
-        val saved = entities.associate { entity -> entity.pieceType to entity.mode }
-        TrainingPieceType.entries.associateWith { type ->
-            saved[type] ?: (if (type.isWater) TrainingWorkDisplayMode.METERS else TrainingWorkDisplayMode.MINUTES)
-        }
-    }
+    private val _modes = MutableStateFlow(readModes())
+    val modes: StateFlow<Map<TrainingPieceType, TrainingWorkDisplayMode>> = _modes.asStateFlow()
 
-    suspend fun setMode(
+    fun setMode(
         pieceType: TrainingPieceType,
         mode: TrainingWorkDisplayMode,
     ) {
-        dao.upsert(
-            TrainingWorkDisplaySettingEntity(
-                pieceType = pieceType,
-                mode = mode,
-            )
-        )
+        settings.putString(keyFor(pieceType = pieceType), mode.name)
+        _modes.value = _modes.value + (pieceType to mode)
+    }
+
+    private fun readModes(): Map<TrainingPieceType, TrainingWorkDisplayMode> =
+        TrainingPieceType.entries.associateWith { type ->
+            settings.getStringOrNull(keyFor(pieceType = type))
+                ?.let { stored -> TrainingWorkDisplayMode.entries.firstOrNull { it.name == stored } }
+                ?: defaultMode(type = type)
+        }
+
+    private companion object {
+
+        const val KEY_PREFIX = "training_work_display_mode_"
+
+        fun keyFor(pieceType: TrainingPieceType): String = "$KEY_PREFIX${pieceType.name}"
+
+        fun defaultMode(type: TrainingPieceType): TrainingWorkDisplayMode =
+            if (type.isWater) TrainingWorkDisplayMode.METERS else TrainingWorkDisplayMode.MINUTES
     }
 }
