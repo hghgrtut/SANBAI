@@ -241,7 +241,7 @@ private fun RecentTrainingTypesEditor(
     selectedTypes: Set<TrainingPieceType>,
     onTypesChange: (Set<TrainingPieceType>) -> Unit,
 ) {
-    val labels = trainingTypeLabels()
+    val labels = TrainingPieceType.trainingTypeUiLabels()
 
     MultiSelectList(
         items = TrainingPieceType.entries,
@@ -364,7 +364,6 @@ private fun resolveDistanceRange(
     from: String,
     to: String,
 ): IntRange? {
-    if (from.isBlank() || to.isBlank()) return null
     val fromMeters = from.toIntOrNull()?.takeIf { meters -> meters >= 0 } ?: return null
     val toMeters = to.toIntOrNull()?.takeIf { meters -> meters >= 0 } ?: return null
     return if (fromMeters <= toMeters) fromMeters..toMeters else null

@@ -72,9 +72,10 @@ internal class TrainingRepositoryChartDataTest {
         sourceIntervalIndex = sourceIntervalIndex,
     )
 
-    private companion object {
-        const val SOURCE_PATH = "rp3.csv"
-        val RP3_CSV = """
+    companion object {
+
+        private const val SOURCE_PATH = "rp3.csv"
+        private val RP3_CSV = """
             id,workout_interval_id,stroke_number,stroke_rate,time,distance,estimated_500m_time,pulse
             ,1,1,20.0,1.0,10.0,120.0,100
             ,1,2,21.0,3.0,25.0,115.0,105

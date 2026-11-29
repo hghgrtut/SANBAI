@@ -1,5 +1,6 @@
 package by.rowing.sanbaiteam.training.data.entity
 
+import androidx.compose.runtime.Composable
 import by.rowing.sanbaiteam.core.annotation.AllowDetektPublic
 import by.rowing.sanbaiteam.data.local.resources.Res
 import by.rowing.sanbaiteam.data.local.resources.training_piece_type_concept_bike_erg
@@ -13,6 +14,7 @@ import by.rowing.sanbaiteam.data.local.resources.training_piece_type_rp3
 import by.rowing.sanbaiteam.data.local.resources.training_piece_type_single
 import by.rowing.sanbaiteam.data.local.resources.training_piece_type_watt_bike
 import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
 
 private const val ROW_ERG_PACE_DISTANCE_METERS = 500
 private const val BIKE_ERG_PACE_DISTANCE_METERS = 1000
@@ -65,5 +67,12 @@ enum class TrainingPieceType(
     EIGHT(
         uiResId = Res.string.training_piece_type_eight,
         isWater = true,
-    )
+    );
+
+    companion object {
+
+        @Composable
+        fun trainingTypeUiLabels(): Map<TrainingPieceType, String> =
+            TrainingPieceType.entries.associateWith { type -> stringResource(type.uiResId) }
+    }
 }

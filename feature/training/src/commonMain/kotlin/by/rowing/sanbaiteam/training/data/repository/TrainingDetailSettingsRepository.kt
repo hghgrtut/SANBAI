@@ -51,9 +51,9 @@ internal class TrainingDetailSettingsRepository(private val settings: Settings) 
         }
     }
 
-    private companion object {
+    companion object {
 
-        const val KEY_HIDDEN_FIELDS = "training_detail_hidden_fields"
-        const val SEPARATOR = ","
+        private const val KEY_HIDDEN_FIELDS = "training_detail_hidden_fields"
+        private const val SEPARATOR = ","
     }
 }

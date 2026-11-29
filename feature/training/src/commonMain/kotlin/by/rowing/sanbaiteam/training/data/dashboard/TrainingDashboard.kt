@@ -18,7 +18,7 @@ data class TrainingDashboardItem(
 data class TrainingDashboardData(
     val trainingCount: Int,
     val recent: List<TrainingDashboardItem>,
-    val recentFilter: RecentTrainingsFilter = RecentTrainingsFilter(),
+    val recentFilter: RecentTrainingsFilter,
 )
 
 /**

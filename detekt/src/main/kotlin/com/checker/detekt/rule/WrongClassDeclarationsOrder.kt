@@ -71,7 +71,8 @@ internal class WrongClassDeclarationsOrder(config: Config) : Rule(config) {
         }
     }
 
-    private companion object {
-        const val DESCRIPTION = "Reports wrong class function order by access level"
+    companion object {
+
+        private const val DESCRIPTION = "Reports wrong class function order by access level"
     }
 }

@@ -78,10 +78,10 @@ internal class RecentTrainingsFilterRepository(private val settings: Settings) {
         )
     }
 
-    private companion object {
+    companion object {
 
-        val json = Json { ignoreUnknownKeys = true }
+        private val json = Json { ignoreUnknownKeys = true }
 
-        const val KEY_FILTER = "recent_trainings_filter"
+        private const val KEY_FILTER = "recent_trainings_filter"
     }
 }

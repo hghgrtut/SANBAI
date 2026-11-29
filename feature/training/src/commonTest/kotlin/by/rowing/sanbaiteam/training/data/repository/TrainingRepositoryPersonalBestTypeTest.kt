@@ -138,9 +138,10 @@ internal class TrainingRepositoryPersonalBestTypeTest {
         timeMillis = timeMillis,
     )
 
-    private companion object {
-        const val TRAINING_ID = 7L
-        const val ATHLETE_ID = 3L
-        const val DATE_MILLIS = 1_700_000_000_000L
+    companion object {
+
+        private const val TRAINING_ID = 7L
+        private const val ATHLETE_ID = 3L
+        private const val DATE_MILLIS = 1_700_000_000_000L
     }
 }

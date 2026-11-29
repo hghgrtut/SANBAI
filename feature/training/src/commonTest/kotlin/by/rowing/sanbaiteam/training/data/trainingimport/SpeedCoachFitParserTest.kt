@@ -150,8 +150,9 @@ internal class SpeedCoachFitParserTest {
         return header + data + byteArrayOf(0, 0)
     }
 
-    private companion object {
-        const val START_TS = 1_155_366_499L
+    companion object {
+
+        private const val START_TS = 1_155_366_499L
 
         fun u8(value: Int): ByteArray = byteArrayOf(value.toByte())
 
