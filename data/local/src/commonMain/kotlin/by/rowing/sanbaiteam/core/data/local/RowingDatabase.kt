@@ -43,7 +43,7 @@ internal abstract class RowingDatabase : RoomDatabase() {
 
     companion object {
 
-        const val DATABASE_VERSION = 7
+        const val DATABASE_VERSION = 8
         const val DATABASE_NAME = "rowing_database"
 
         val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -129,6 +129,20 @@ internal abstract class RowingDatabase : RoomDatabase() {
             }
         }
 
+        // В коммите «Ватты» поле avgHeartRate переименовали в averageHeartRate без повышения
+        // версии БД, поэтому миграции 5→6 и 6→7 колонку не переименовывают. Условие нужно,
+        // потому что у БД, созданных уже после переименования, колонка называется иначе.
+        val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(connection: SQLiteConnection) {
+                if (connection.hasColumn(TABLE_TRAINING_ATHLETE_PIECE, OLD_AVERAGE_HEART_RATE_COLUMN)) {
+                    connection.execSQL(
+                        "ALTER TABLE `$TABLE_TRAINING_ATHLETE_PIECE` " +
+                            "RENAME COLUMN `$OLD_AVERAGE_HEART_RATE_COLUMN` TO `$AVERAGE_HEART_RATE_COLUMN`"
+                    )
+                }
+            }
+        }
+
         val MIGRATIONS = arrayOf(
             MIGRATION_1_2,
             MIGRATION_2_3,
@@ -136,7 +150,25 @@ internal abstract class RowingDatabase : RoomDatabase() {
             MIGRATION_4_5,
             MIGRATION_5_6,
             MIGRATION_6_7,
+            MIGRATION_7_8,
         )
+    }
+}
+
+private const val TABLE_TRAINING_ATHLETE_PIECE = TrainingDao.TABLE_TRAINING_ATHLETE_PIECE
+private const val OLD_AVERAGE_HEART_RATE_COLUMN = "avgHeartRate"
+private const val AVERAGE_HEART_RATE_COLUMN = "averageHeartRate"
+
+private fun SQLiteConnection.hasColumn(table: String, column: String): Boolean {
+    val statement = prepare("PRAGMA table_info(`$table`)")
+    return try {
+        var found = false
+        while (!found && statement.step()) {
+            found = statement.getText(index = 1) == column
+        }
+        found
+    } finally {
+        statement.close()
     }
 }
 

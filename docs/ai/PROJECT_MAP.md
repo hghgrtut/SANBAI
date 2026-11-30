@@ -165,10 +165,11 @@ UI читает `viewModel.state` напрямую (это `@Composable` state),
 
 ## 6. Данные (Room)
 
-`data/local/src/commonMain/kotlin/by/rowing/sanbaiteam/core/data/local/RowingDatabase.kt` — версия 7,
+`data/local/src/commonMain/kotlin/by/rowing/sanbaiteam/core/data/local/RowingDatabase.kt` — версия 8,
 `exportSchema = false`, миграции в companion:
 `MIGRATION_1_2` (source-индексы в pieces), `2_3` (saved_training_filter), `3_4` (work display setting), `4_5` (hidden
-field), `5_6` (вес спортсмена), `6_7` (настройки из Room в `multiplatform-settings`).
+field), `5_6` (вес спортсмена), `6_7` (настройки из Room в `multiplatform-settings`), `7_8` (переименование
+`avgHeartRate` → `averageHeartRate` в `table_training_athlete_piece`, если колонка ещё старая).
 Новую схему: поднять `DATABASE_VERSION`, добавить `MIGRATION_N_N+1`, добавить в `MIGRATIONS`, entity — в список `@Database`.
 
 | Таблица | Entity | Ключевые поля |
