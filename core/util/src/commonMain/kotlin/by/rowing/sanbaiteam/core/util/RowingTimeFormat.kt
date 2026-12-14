@@ -1,7 +1,6 @@
 package by.rowing.sanbaiteam.core.util
 
 import by.rowing.sanbaiteam.core.annotation.AllowDetektPublic
-import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
 @AllowDetektPublic
@@ -111,9 +110,7 @@ object RowingTimeFormat {
     }
 
     fun parseStrokeRate(input: String): Double? =
-        input.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it > 0 }?.let { value ->
-            (value * 10).roundToInt() / 10.0
-        }
+        input.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it > 0 }?.roundToTenths()
 
     /**
      * Parses `m:ss.t` / `mm:ss.t` or `m:ss` into millis rounded to tenths.
