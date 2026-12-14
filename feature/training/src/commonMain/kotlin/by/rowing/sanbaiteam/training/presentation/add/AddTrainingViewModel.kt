@@ -195,7 +195,10 @@ internal class AddTrainingViewModel(
         updatePiece(pieceLocalId) { piece ->
             piece.copy(
                 lactateText = text,
-                lactate = parseLactateFromText(text)
+                lactate = text.filter { it.isDigit() || it == ',' || it == '.' }
+                    .replace(',', '.')
+                    .toDoubleOrNull()
+                    ?.roundToTenths()
             )
         }
     }
@@ -312,12 +315,12 @@ internal class AddTrainingViewModel(
                         athleteId = crewAthlete.rowerId,
                         order = index,
                         distanceMeters = piece.distanceMeters,
-                        timeMillis = RowingTimeFormat.parseTimeInput(input = piece.timeText) ?: piece.timeMillis,
-                        strokeRate = RowingTimeFormat.parseStrokeRate(input = piece.strokeRateText) ?: piece.strokeRate,
+                        timeMillis = piece.timeMillis,
+                        strokeRate = piece.strokeRate,
                         averageHeartRate = piece.averageHeartRate,
                         maxHeartRate = piece.maxHeartRate,
                         recoveryHeartRate = piece.recoveryHeartRate,
-                        lactate = parseLactateFromText(piece.lactateText) ?: piece.lactate,
+                        lactate = piece.lactate,
                         sourceFileIndex = piece.sourceFileIndex,
                         sourceIntervalIndex = piece.sourceIntervalIndex,
                     )
@@ -420,11 +423,6 @@ internal class AddTrainingViewModel(
     }
 
     private fun parseIntFromText(text: String): Int? = text.filter { it.isDigit() }.toIntOrNull()
-
-    private fun parseLactateFromText(text: String): Double? = text.filter { it.isDigit() || it == ',' || it == '.' }
-        .replace(',', '.')
-        .toDoubleOrNull()
-        ?.roundToTenths()
 
     private suspend fun applyParsedImport(
         parsed: ParsedTrainingImport,
