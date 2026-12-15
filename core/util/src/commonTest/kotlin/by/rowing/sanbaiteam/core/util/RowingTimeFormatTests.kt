@@ -127,4 +127,69 @@ internal class RowingTimeFormatTests {
             )
         )
     }
+
+    @Test
+    fun timeMillisForDistance_usesPace() {
+        assertEquals(
+            420_000L,
+            RowingTimeFormat.timeMillisForDistance(
+                paceMillis = 105_000L,
+                distanceMeters = 2000
+            )
+        )
+        assertNull(
+            RowingTimeFormat.timeMillisForDistance(
+                paceMillis = 0L,
+                distanceMeters = 2000
+            )
+        )
+        assertNull(
+            RowingTimeFormat.timeMillisForDistance(
+                paceMillis = 105_000L,
+                distanceMeters = 0
+            )
+        )
+    }
+
+    @Test
+    fun distanceMetersForTime_usesPace() {
+        assertEquals(
+            2000,
+            RowingTimeFormat.distanceMetersForTime(
+                paceMillis = 105_000L,
+                timeMillis = 420_000L
+            )
+        )
+        assertNull(
+            RowingTimeFormat.distanceMetersForTime(
+                paceMillis = 0L,
+                timeMillis = 420_000L
+            )
+        )
+        assertNull(
+            RowingTimeFormat.distanceMetersForTime(
+                paceMillis = 105_000L,
+                timeMillis = 0L
+            )
+        )
+    }
+
+    @Test
+    fun speedKmh_convertsPaceToKilometersPerHour() {
+        assertEquals(17.1, RowingTimeFormat.speedKmh(paceMillis = 105_000L))
+        assertEquals(
+            30.0,
+            RowingTimeFormat.speedKmh(
+                paceMillis = 120_000L,
+                paceDistanceMeters = 1000
+            )
+        )
+        assertNull(RowingTimeFormat.speedKmh(paceMillis = 0L))
+        assertNull(
+            RowingTimeFormat.speedKmh(
+                paceMillis = 105_000L,
+                paceDistanceMeters = 0
+            )
+        )
+    }
 }

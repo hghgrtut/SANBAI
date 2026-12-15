@@ -54,12 +54,12 @@ iosApp (Xcode) → framework Shared (shared/src/iosMain/.../MainViewController.k
 | `core/util`          | Форматтеры и расчёты                              | Всё, что связано с `m:ss.t`, темпом, датами, % от PB                                                                                     |
 | `core/annotation`    | `@AllowDetektPublic`                              | Пометка намеренно публичных top-level объявлений                                                                                         |
 | `data/backup`        | Единый бэкап `sanbai-backup` v1                   | `BackupRepository`/`BackupSerializer`; зависит от `data:local`, обратной зависимости нет                                                 |
-| `data/local`         | Room + DAO + entities + `AthletesRepository`      | Версия БД = 7, миграции внутри `RowingDatabase`                                                                                          |
+| `data/local`         | Room + DAO + entities + `AthletesRepository`      | Версия БД = 8, миграции внутри `RowingDatabase`                                                                                          |
 | `uikit`              | Дизайн-система                                    | `Spacing`, `ColorPalette`, `TypographyPalette`, `Button`, `TextField`…                                                                   |
 | `feature/training`   | Самый большой домен                               | Импорт FIT/CSV, графики, сплиты, сравнение, фильтры, бэкап                                                                               |
 | `feature/athlete`    | Список/добавление/деталь спортсмена               | PB-рекорды по типам лодок, история веса и график среднего веса                                                                           |
 | `feature/settings`   | Настройки темы оформления и отображения объёма    | Тема (`AUTO/LIGHT/DARK`) и режим метров/минут по типу тренировки                                                                         |
-| `feature/calculator` | Калькулятор % от рекорда ↔ темп                   | Только одна вьюмодель, без `*Actions`-интерфейса (легаси)                                                                                |
+| `feature/calculator` | Калькулятор: темп ↔ % от рекорда, темп ↔ ватты, темп ↔ время/дистанция | Живой пересчёт без кнопки, `CalculatorActions`; математика — `RowingPower`/`RowingTimeFormat` в `core/util` |
 
 ### Новый KMP-модуль
 
@@ -156,7 +156,7 @@ UI читает `viewModel.state` напрямую (это `@Composable` state),
 | Деталь атлета | `.../presentation/detail/AthleteDetailViewModel.kt` | `detail/AthleteDetailState.kt` | `detail/AthleteDetailScreenActions.kt` | `detail/compose/AthleteDetailScreen.kt` |
 | График веса | `.../presentation/chart/AthleteWeightChartViewModel.kt` | `chart/AthleteWeightChartState.kt` | `chart/AthleteWeightChartActions.kt` | `chart/compose/AthleteWeightChartScreen.kt` |
 | Настройки | `feature/settings/.../presentation/SettingsViewModel.kt` | `models/SettingsUiState.kt` | `SettingsActions.kt` | `compose/SettingsScreen.kt` |
-| Калькулятор | `feature/calculator/.../presentation/CalculatorViewModel.kt` | `CalculatorState.kt` | — (публичные методы VM) | `compose/CalculatorScreen.kt` |
+| Калькулятор | `feature/calculator/.../presentation/CalculatorViewModel.kt` | `CalculatorState.kt` | `CalculatorActions.kt` | `compose/CalculatorScreen.kt` |
 
 Ошибки/уведомления в state — `UiText` (`uikit/.../component/UiText.kt`): хранит `StringResource` + аргументы, резолвится `resolve()` в UI.
 `*Actions.empty()` используется в `@Preview`.
@@ -214,6 +214,8 @@ DAO предоставляются Koin в `data/local/.../data/di/DataModule.kt
 | темп гребли (stroke rate) из текста | `RowingTimeFormat.parseStrokeRate(text)` |
 | число с одним знаком после точки | `formatTenths(value)`, округление — `Double.roundToTenths()` |
 | % от личного рекорда | `PersonalBestPercent.calculate(...)`, `percentFromPaces(recordPace, pace)`, `paceFromPercent(recordPace, percent)`, `format(percent)` (даёт `"—"` для null) |
+| мощность Concept2 | `RowingPower.wattsFromPace(paceMillis)` / `paceMillisFromWatts(watts)` (RowErg `2.8`, BikeErg `0.35` — `ROW_ERG_COEFFICIENT`/`BIKE_ERG_COEFFICIENT`), `wattsFromSpeed(speedMetersPerSecond, coefficient)` |
+| время/дистанция по темпу | `RowingTimeFormat.timeMillisForDistance(paceMillis, distanceMeters)`, `distanceMetersForTime(paceMillis, timeMillis)`, `speedKmh(paceMillis)` |
 | даты | `TimeUtils.formatDate(millis)` → `dd.MM.yyyy`; `formatDateWithMonthName` → `dd мар yyyy`; `formatDateDigits`/`parseDateDigits` → `ddMMyyyy`; `startOfDayMillis`, `endOfDayMillis`, `isSameCalendarDay`, `ageInYearsNow` |
 | текущее время | `nowInMillis()` (expect/actual, не `System.currentTimeMillis` в common) |
 
@@ -254,6 +256,7 @@ DAO предоставляются Koin в `data/local/.../data/di/DataModule.kt
 | Область | Где |
 |---|---|
 | Форматтеры/даты | `core/util/src/commonTest/.../RowingTimeFormatTests.kt`, `TimeUtilsTests.kt` |
+| Мощность по темпу | `core/util/src/commonTest/.../RowingPowerTest.kt` |
 | График (математика) | `uikit/src/commonTest/.../component/chart/MetricChartMathTest.kt` |
 | Настройки объёма | `feature/settings/src/commonTest/.../WorkDisplaySettingsRepositoryTest.kt` |
 | Тема приложения | `feature/settings/src/commonTest/.../AppThemeSettingsRepositoryTest.kt` |

@@ -1,12 +1,15 @@
 package by.rowing.sanbaiteam.core.util
 
 import by.rowing.sanbaiteam.core.annotation.AllowDetektPublic
+import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
 @AllowDetektPublic
 object RowingTimeFormat {
 
-    private const val MILLIS_PER_MINUTE = 60_000L
+    private const val MILLIS_PER_MINUTE = TimeUtils.MILLIS_PER_SECOND * TimeUtils.SECONDS_PER_MINUTE
+    private const val SECONDS_PER_HOUR = 3_600
+    private const val METERS_PER_KILOMETER = 1_000.0
     private const val TENTH_PER_SECOND = 10L
     private const val PACE_DISTANCE_METERS = 500
     private const val MAX_MINUTE_DIGITS = 3
@@ -109,7 +112,45 @@ object RowingTimeFormat {
         return "${formatDuration(pace)} /${paceDistanceMeters}м"
     }
 
-    fun parseStrokeRate(input: String): Double? =
+    /**
+     * Время на [distanceMeters] метров при равномерном темпе [paceMillis] на [paceDistanceMeters] метров.
+     */
+    fun timeMillisForDistance(
+        paceMillis: Long,
+        distanceMeters: Int,
+        paceDistanceMeters: Int = PACE_DISTANCE_METERS,
+    ): Long? = if (paceMillis <= 0 || distanceMeters <= 0 || paceDistanceMeters <= 0) {
+        null
+    } else {
+        (paceMillis.toDouble() * distanceMeters / paceDistanceMeters).roundToTenths().roundToLong()
+    }
+
+    /**
+     * Дистанция в метрах, которую пройдут за [timeMillis] при равномерном темпе [paceMillis]
+     * на [paceDistanceMeters] метров.
+     */
+    fun distanceMetersForTime(
+        paceMillis: Long,
+        timeMillis: Long,
+        paceDistanceMeters: Int = PACE_DISTANCE_METERS,
+    ): Int? = if (paceMillis <= 0 || timeMillis <= 0 || paceDistanceMeters <= 0) {
+        null
+    } else {
+        (timeMillis.toDouble() * paceDistanceMeters / paceMillis).roundToInt()
+    }
+
+    /** Скорость в км/ч по темпу с округлением до десятых. */
+    fun speedKmh(
+        paceMillis: Long,
+        paceDistanceMeters: Int = PACE_DISTANCE_METERS,
+    ): Double? = if (paceMillis <= 0 || paceDistanceMeters <= 0) {
+        null
+    } else {
+        val paceSeconds = paceMillis / TimeUtils.MILLIS_PER_SECOND.toDouble()
+        (paceDistanceMeters / paceSeconds * SECONDS_PER_HOUR / METERS_PER_KILOMETER).roundToTenths()
+    }
+
+    fun parsePositiveDecimal(input: String): Double? =
         input.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it > 0 }?.roundToTenths()
 
     /**

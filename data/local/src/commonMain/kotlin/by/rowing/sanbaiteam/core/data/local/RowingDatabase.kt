@@ -159,7 +159,10 @@ private const val TABLE_TRAINING_ATHLETE_PIECE = TrainingDao.TABLE_TRAINING_ATHL
 private const val OLD_AVERAGE_HEART_RATE_COLUMN = "avgHeartRate"
 private const val AVERAGE_HEART_RATE_COLUMN = "averageHeartRate"
 
-private fun SQLiteConnection.hasColumn(table: String, column: String): Boolean {
+private fun SQLiteConnection.hasColumn(
+    table: String,
+    column: String
+): Boolean {
     val statement = prepare("PRAGMA table_info(`$table`)")
     return try {
         var found = false
