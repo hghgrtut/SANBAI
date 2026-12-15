@@ -112,9 +112,7 @@ object RowingTimeFormat {
         return "${formatDuration(pace)} /${paceDistanceMeters}м"
     }
 
-    /**
-     * Время на [distanceMeters] метров при равномерном темпе [paceMillis] на [paceDistanceMeters] метров.
-     */
+    /** Время на [distanceMeters] метров при скорости [paceMillis] миллсекунд на [paceDistanceMeters] метров. */
     fun timeMillisForDistance(
         paceMillis: Long,
         distanceMeters: Int,
@@ -125,10 +123,7 @@ object RowingTimeFormat {
         (paceMillis.toDouble() * distanceMeters / paceDistanceMeters).roundToTenths().roundToLong()
     }
 
-    /**
-     * Дистанция в метрах, которую пройдут за [timeMillis] при равномерном темпе [paceMillis]
-     * на [paceDistanceMeters] метров.
-     */
+    /** Дистанция в метрах, которую пройдут за [timeMillis] при скорости [paceMillis] мс на [paceDistanceMeters] м. */
     fun distanceMetersForTime(
         paceMillis: Long,
         timeMillis: Long,

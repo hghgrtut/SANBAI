@@ -44,22 +44,22 @@ app (Android: MainActivity, RowingApp, manifest, res)
 iosApp (Xcode) → framework Shared (shared/src/iosMain/.../MainViewController.kt)
 ```
 
-| Модуль               | Назначение                                        | Особенности                                                                                                                              |
-|----------------------|---------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------|
-| `app`                | Android-обёртка                                   | `MainActivity.kt`, `RowingApp.kt` (startKoin), тема/strings для Android                                                                  |
-| `shared`             | Корневой экран, навигационный хост, DI приложения | `App.kt` — единственный NavHost; `publicResClass = true`                                                                                 |
-| `core/navigation`    | Обёртка над navigation-compose                    | `composable<T, VM>` + авто-`BackHandler` для `NavigateBackAware`                                                                         |
-| `core/base`          | Базовая ViewModel                                 | `ComposeBaseViewModel<T>` + `changeState {}`                                                                                             |
-| `core/file`          | Общий файловый слой                               | `TextFileAccess` (Android URI / iOS путь), `rememberCreateTextFileLauncher`, `rememberOpenTextFileLauncher`, `rememberOpenFilesLauncher` |
-| `core/util`          | Форматтеры и расчёты                              | Всё, что связано с `m:ss.t`, темпом, датами, % от PB                                                                                     |
-| `core/annotation`    | `@AllowDetektPublic`                              | Пометка намеренно публичных top-level объявлений                                                                                         |
-| `data/backup`        | Единый бэкап `sanbai-backup` v1                   | `BackupRepository`/`BackupSerializer`; зависит от `data:local`, обратной зависимости нет                                                 |
-| `data/local`         | Room + DAO + entities + `AthletesRepository`      | Версия БД = 8, миграции внутри `RowingDatabase`                                                                                          |
-| `uikit`              | Дизайн-система                                    | `Spacing`, `ColorPalette`, `TypographyPalette`, `Button`, `TextField`…                                                                   |
-| `feature/training`   | Самый большой домен                               | Импорт FIT/CSV, графики, сплиты, сравнение, фильтры, бэкап                                                                               |
-| `feature/athlete`    | Список/добавление/деталь спортсмена               | PB-рекорды по типам лодок, история веса и график среднего веса                                                                           |
-| `feature/settings`   | Настройки темы оформления и отображения объёма    | Тема (`AUTO/LIGHT/DARK`) и режим метров/минут по типу тренировки                                                                         |
-| `feature/calculator` | Калькулятор: темп ↔ % от рекорда, темп ↔ ватты, темп ↔ время/дистанция | Живой пересчёт без кнопки, `CalculatorActions`; математика — `RowingPower`/`RowingTimeFormat` в `core/util` |
+| Модуль               | Назначение                                                                         | Особенности                                                                                                                              |
+|----------------------|------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------|
+| `app`                | Android-обёртка                                                                    | `MainActivity.kt`, `RowingApp.kt` (startKoin), тема/strings для Android                                                                  |
+| `shared`             | Корневой экран, навигационный хост, DI приложения                                  | `App.kt` — единственный NavHost; `publicResClass = true`                                                                                 |
+| `core/navigation`    | Обёртка над navigation-compose                                                     | `composable<T, VM>` + авто-`BackHandler` для `NavigateBackAware`                                                                         |
+| `core/base`          | Базовая ViewModel                                                                  | `ComposeBaseViewModel<T>` + `changeState {}`                                                                                             |
+| `core/file`          | Общий файловый слой                                                                | `TextFileAccess` (Android URI / iOS путь), `rememberCreateTextFileLauncher`, `rememberOpenTextFileLauncher`, `rememberOpenFilesLauncher` |
+| `core/util`          | Форматтеры и расчёты                                                               | Всё, что связано с `m:ss.t`, темпом, датами, % от PB                                                                                     |
+| `core/annotation`    | `@AllowDetektPublic`                                                               | Пометка намеренно публичных top-level объявлений                                                                                         |
+| `data/backup`        | Единый бэкап `sanbai-backup` v1                                                    | `BackupRepository`/`BackupSerializer`; зависит от `data:local`, обратной зависимости нет                                                 |
+| `data/local`         | Room + DAO + entities + `AthletesRepository`                                       | Версия БД = 8, миграции внутри `RowingDatabase`                                                                                          |
+| `uikit`              | Дизайн-система                                                                     | `Spacing`, `ColorPalette`, `TypographyPalette`, `Button`, `TextField`…                                                                   |
+| `feature/training`   | Самый большой домен                                                                | Импорт FIT/CSV, графики, сплиты, сравнение, фильтры, бэкап                                                                               |
+| `feature/athlete`    | Список/добавление/деталь спортсмена                                                | PB-рекорды по типам лодок, история веса и график среднего веса                                                                           |
+| `feature/settings`   | Настройки темы оформления и отображения объёма                                     | Тема (`AUTO/LIGHT/DARK`) и режим метров/минут по типу тренировки                                                                         |
+| `feature/calculator` | Калькулятор: скорость ↔ % от рекорда, скорость ↔ ватты, скорость ↔ время/дистанция | Живой пересчёт без кнопки, `CalculatorActions`; математика — `RowingPower`/`RowingTimeFormat` в `core/util`                              |
 
 ### Новый KMP-модуль
 

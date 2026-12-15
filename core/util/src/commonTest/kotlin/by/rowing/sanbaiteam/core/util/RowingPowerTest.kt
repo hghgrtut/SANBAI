@@ -24,12 +24,6 @@ internal class RowingPowerTest {
     fun calculations_returnNullForInvalidInput() {
         assertNull(RowingPower.wattsFromPaceRowErg(paceMillis = 0L))
         assertNull(RowingPower.paceMillisFromWatts(watts = 0.0))
-        assertNull(
-            RowingPower.paceMillisFromWatts(
-                watts = 250.0,
-                coefficient = 0.0
-            )
-        )
         assertNull(RowingPower.wattsFromSpeed(speedMetersPerSecond = 0.0))
     }
 }

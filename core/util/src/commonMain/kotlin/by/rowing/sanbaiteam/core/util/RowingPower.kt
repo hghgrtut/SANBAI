@@ -33,10 +33,7 @@ object RowingPower {
     fun wattsFromSpeed(
         speedMetersPerSecond: Double,
         coefficient: Double = ROW_ERG_COEFFICIENT,
-    ): Int? {
-        if (speedMetersPerSecond <= 0.0 || coefficient <= 0.0) return null
-        return (coefficient * speedMetersPerSecond.pow(3)).roundToInt().takeIf { it > 0 }
-    }
+    ): Int? = (coefficient * speedMetersPerSecond.pow(3)).roundToInt().takeIf { speedMetersPerSecond > 0 && it > 0 }
 
     /** Темп на 500 м, при котором мощность равна [watts] (округление до 0.1 с). */
     fun paceMillisFromWatts(

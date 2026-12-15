@@ -1,18 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="calculator_title">Калькулятор</string>
-    <string name="calculator_subtitle">Введите темп как время на 500 м — результат пересчитается сразу</string>
+    <string name="calculator_subtitle">Введите время на 500 м (м:сс.д) — результат пересчитается сразу</string>
     <string name="calculator_tool_percent">Проценты</string>
     <string name="calculator_tool_power">Ватты</string>
     <string name="calculator_tool_distance">Дистанция</string>
-    <string name="calculator_direction_pace_to_percent">Темп → %</string>
-    <string name="calculator_direction_percent_to_pace">% → темп</string>
-    <string name="calculator_direction_pace_to_power">Темп → Вт</string>
-    <string name="calculator_direction_power_to_pace">Вт → темп</string>
-    <string name="calculator_direction_pace_to_time">Темп → время</string>
+    <string name="calculator_direction_pace_to_percent">Скорость → %</string>
+    <string name="calculator_direction_percent_to_pace">% → Скорость</string>
+    <string name="calculator_direction_pace_to_power">Скорость → Вт</string>
+    <string name="calculator_direction_power_to_pace">Вт → Скорость</string>
+    <string name="calculator_direction_pace_to_time">Скорость → время</string>
     <string name="calculator_direction_time_to_distance">Время → дистанция</string>
-    <string name="calculator_record_pace_label">Темп рекорда (/500 м)</string>
-    <string name="calculator_pace_label">Темп (/500 м)</string>
+    <string name="calculator_record_pace_label">Скорость рекорда (/500 м)</string>
+    <string name="calculator_pace_label">Скорость (/500 м)</string>
     <string name="calculator_pace_placeholder">1:45.0</string>
     <string name="calculator_percent_label">Процент от рекорда</string>
     <string name="calculator_percent_placeholder">95.0</string>
@@ -29,8 +29,8 @@
     <string name="calculator_unit_meters">м</string>
     <string name="calculator_metric_speed">Скорость, км/ч</string>
     <string name="calculator_metric_power">Мощность, Вт</string>
-    <string name="calculator_error_record_pace">Укажите темп рекорда как время на 500 м (м:сс.д)</string>
-    <string name="calculator_error_pace">Укажите темп как время на 500 м (м:сс.д)</string>
+    <string name="calculator_error_record_pace">Укажите скорость рекорда как время на 500 м (м:сс.д)</string>
+    <string name="calculator_error_pace">Укажите скорость как время на 500 м (м:сс.д)</string>
     <string name="calculator_error_percent">Укажите процент больше нуля</string>
     <string name="calculator_error_watts">Укажите мощность больше нуля</string>
     <string name="calculator_error_distance">Укажите дистанцию в метрах</string>
