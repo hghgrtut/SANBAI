@@ -42,7 +42,6 @@ object RowingPower {
     ): Long? {
         if (watts <= 0.0 || coefficient <= 0.0) return null
         val speed = (watts / coefficient).pow(CUBE_ROOT_EXPONENT)
-        if (speed <= 0.0) return null
         val paceMillis = PACE_DISTANCE_METERS / speed * MILLIS_PER_SECOND
         return (paceMillis / MILLIS_PER_TENTH).roundToLong() * MILLIS_PER_TENTH
     }

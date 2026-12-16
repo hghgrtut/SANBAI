@@ -177,19 +177,6 @@ internal class RowingTimeFormatTests {
     @Test
     fun speedKmh_convertsPaceToKilometersPerHour() {
         assertEquals(17.1, RowingTimeFormat.speedKmh(paceMillis = 105_000L))
-        assertEquals(
-            30.0,
-            RowingTimeFormat.speedKmh(
-                paceMillis = 120_000L,
-                paceDistanceMeters = 1000
-            )
-        )
         assertNull(RowingTimeFormat.speedKmh(paceMillis = 0L))
-        assertNull(
-            RowingTimeFormat.speedKmh(
-                paceMillis = 105_000L,
-                paceDistanceMeters = 0
-            )
-        )
     }
 }
