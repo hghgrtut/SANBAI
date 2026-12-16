@@ -18,7 +18,8 @@ object TimeUtils {
     const val MILLIS_PER_SECOND = 1_000L
     const val SECONDS_PER_MINUTE = 60L
 
-    const val MILLIS_PER_DAY = 86_400_000L
+    const val MILLIS_PER_HOUR = MILLIS_PER_SECOND * SECONDS_PER_MINUTE * 60
+    const val MILLIS_PER_DAY = MILLIS_PER_HOUR * 24
     private const val DATE_DIGITS_LENGTH = 8
 
     private val SHORT_MONTH_NAMES = listOf(

@@ -1,12 +1,15 @@
 package by.rowing.sanbaiteam.core.util
 
 import by.rowing.sanbaiteam.core.annotation.AllowDetektPublic
+import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
 @AllowDetektPublic
 object RowingTimeFormat {
 
-    private const val MILLIS_PER_MINUTE = 60_000L
+    private const val MILLIS_PER_MINUTE = TimeUtils.MILLIS_PER_SECOND * TimeUtils.SECONDS_PER_MINUTE
+    private const val SECONDS_PER_HOUR = 3_600
+    private const val METERS_PER_KILOMETER = 1_000.0
     private const val TENTH_PER_SECOND = 10L
     private const val PACE_DISTANCE_METERS = 500
     private const val MAX_MINUTE_DIGITS = 3
@@ -109,7 +112,34 @@ object RowingTimeFormat {
         return "${formatDuration(pace)} /${paceDistanceMeters}м"
     }
 
-    fun parseStrokeRate(input: String): Double? =
+    /** Время на [distanceMeters] метров при пятисотке [paceMillis] миллисекунд. */
+    fun timeMillisForDistance(
+        paceMillis: Long,
+        distanceMeters: Int
+    ): Long? = if (paceMillis <= 0 || distanceMeters <= 0) {
+        null
+    } else {
+        (paceMillis.toDouble() * distanceMeters / PACE_DISTANCE_METERS).roundToTenths().roundToLong()
+    }
+
+    /** Дистанция в метрах, которую пройдут за [timeMillis] при пятисотке [paceMillis] миллисекунд. */
+    fun distanceMetersForTime(
+        paceMillis: Long,
+        timeMillis: Long,
+    ): Int? = if (paceMillis <= 0 || timeMillis <= 0) {
+        null
+    } else {
+        (timeMillis.toDouble() * PACE_DISTANCE_METERS / paceMillis).roundToInt()
+    }
+
+    /** Скорость в км/ч по темпу с округлением до десятых. */
+    fun speedKmh(paceMillis: Long): Double? = if (paceMillis <= 0) {
+        null
+    } else {
+        (PACE_DISTANCE_METERS / METERS_PER_KILOMETER * TimeUtils.MILLIS_PER_HOUR / paceMillis).roundToTenths()
+    }
+
+    fun parsePositiveDecimal(input: String): Double? =
         input.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it > 0 }?.roundToTenths()
 
     /**
