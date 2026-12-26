@@ -3,5 +3,6 @@ plugins {
 }
 
 kotlin {
+    jvm()
     android { namespace = "by.rowing.sanbaiteam.core.annotation" }
 }
