@@ -24,6 +24,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.isUnspecified
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.semantics.Role
@@ -331,7 +332,7 @@ constructor(
         fun secondary(
             enabledText: Color = ColorPalette.Grey20,
             disabledText: Color = ColorPalette.Grey60,
-            enabledBackground: Color = Color.Unspecified,
+            enabledBackground: Color = Color.Transparent,
             disabledBackground: Color = ColorPalette.Grey90,
             enabledBorderColor: Color = enabledText,
             disabledBorderColor: Color = disabledBackground,
@@ -354,10 +355,10 @@ constructor(
         ) = ButtonColors(
             enabledText = enabledText,
             disabledText = disabledText,
-            enabledBackground = Color.Unspecified,
-            disabledBackground = Color.Unspecified,
-            enabledBorderColor = Color.Unspecified,
-            disabledBorderColor = Color.Unspecified,
+            enabledBackground = Color.Transparent,
+            disabledBackground = Color.Transparent,
+            enabledBorderColor = Color.Transparent,
+            disabledBorderColor = Color.Transparent,
             throbberStyle = throbberStyle,
         )
 
@@ -402,7 +403,7 @@ constructor(
         val secondaryInverse = secondary(
             enabledText = ColorPalette.White,
             disabledText = ColorPalette.Grey40,
-            disabledBackground = Color.Unspecified,
+            disabledBackground = Color.Transparent,
             disabledBorderColor = ColorPalette.Grey40,
         )
         val secondaryAccent = secondary(
@@ -412,7 +413,7 @@ constructor(
         val secondaryBrand = secondary(
             enabledText = ColorPalette.Yellow50,
             disabledText = ColorPalette.Grey40,
-            disabledBackground = Color.Unspecified,
+            disabledBackground = Color.Transparent,
             disabledBorderColor = ColorPalette.Grey40,
             throbberStyle = Throbber.Style.YELLOW,
         )
