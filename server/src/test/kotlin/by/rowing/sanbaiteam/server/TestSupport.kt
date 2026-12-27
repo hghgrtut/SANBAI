@@ -40,16 +40,6 @@ import kotlin.test.fail
 internal const val TEST_PASSWORD = "correct-horse"
 internal const val TEST_MAX_PUSH_BYTES = 32L * 1024L * 1024L
 
-internal fun testConfig(
-    dataDir: Path,
-    maxPushBytes: Long = TEST_MAX_PUSH_BYTES,
-): ServerConfig = ServerConfig(
-    dataDir = dataDir,
-    maxPushBytes = maxPushBytes,
-    bcryptCost = 4,
-    rateLimit = RateLimitConfig(maxRequests = 1_000),
-)
-
 internal fun runServer(
     dataDir: Path,
     maxPushBytes: Long = TEST_MAX_PUSH_BYTES,
@@ -58,10 +48,12 @@ internal fun runServer(
 ) = testApplication {
     application {
         configureServer(
-            testConfig(
+            ServerConfig(
                 dataDir = dataDir,
                 maxPushBytes = maxPushBytes,
-            ).copy(rateLimit = rateLimit)
+                bcryptCost = 4,
+                rateLimit = rateLimit,
+            )
         )
     }
     block(

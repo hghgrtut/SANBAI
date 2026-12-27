@@ -69,7 +69,10 @@ internal class PersistenceTest {
                 ).revision
             )
 
-            val pulled = client.pull(auth.token, since = 0L)
+            val pulled = client.pull(
+                token = auth.token,
+                since = 0L
+            )
             assertEquals(revision, pulled.revision)
             assertEquals(listOf(athleteId), pulled.athletes.map { it.id })
             assertEquals(1, pulled.weights.size)
@@ -77,7 +80,10 @@ internal class PersistenceTest {
             assertEquals(trainingId, pulled.trainings.single().id)
 
             val file = client.downloadFile(auth.token, trainingId)
-            file.requireStatus(HttpStatusCode.OK, "file after restart")
+            file.requireStatus(
+                expected = HttpStatusCode.OK,
+                context = "file after restart"
+            )
             assertContentEquals(fileBytes, file.bodyAsBytes())
 
             val pushedAfterRestart = client.push(

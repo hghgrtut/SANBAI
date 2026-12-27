@@ -9,9 +9,7 @@ internal object RevisionStore {
     fun current(connection: Connection): Long =
         connection.prepareStatement("SELECT value FROM sync_meta WHERE key = ?").use { statement ->
             statement.setString(1, KEY_REVISION)
-            statement.executeQuery().use { result ->
-                if (result.next()) result.getLong(1) else 0L
-            }
+            statement.executeQuery().use { result -> if (result.next()) result.getLong(1) else 0L }
         }
 
     fun next(connection: Connection): Long {

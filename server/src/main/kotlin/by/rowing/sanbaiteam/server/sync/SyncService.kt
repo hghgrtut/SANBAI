@@ -249,10 +249,12 @@ internal class SyncService(
         }
 
         val newFile = training.sourceFileBase64?.let { base64 ->
-            decodeAndStoreFile(
-                extension = training.sourceFileExtension,
-                base64 = base64,
-            )
+            training.sourceFileExtension?.let { extension ->
+                decodeAndStoreFile(
+                    extension = normalizeExtension(raw = extension),
+                    base64 = base64,
+                )
+            }
         }
         val fileExtension = newFile?.extension ?: existing?.fileExtension
         val fileSha256 = newFile?.sha256 ?: existing?.fileSha256
@@ -307,12 +309,9 @@ internal class SyncService(
     }
 
     private fun decodeAndStoreFile(
-        extension: String?,
+        extension: String,
         base64: String,
     ): StoredFile {
-        val normalizedExtension = normalizeExtension(
-            raw = extension ?: throw invalidRequest("sourceFileExtension is required when sourceFileBase64 is present")
-        )
         val bytes = try {
             Base64.getDecoder().decode(base64)
         } catch (_: IllegalArgumentException) {
@@ -328,7 +327,7 @@ internal class SyncService(
             bytes = bytes,
         )
         return StoredFile(
-            extension = normalizedExtension,
+            extension = extension,
             sha256 = sha256,
             sizeBytes = bytes.size.toLong(),
         )

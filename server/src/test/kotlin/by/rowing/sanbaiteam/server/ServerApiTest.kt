@@ -216,14 +216,28 @@ internal class ServerApiTest : ApiTestBase() {
         dataDir = tempDir(),
         rateLimit = RateLimitConfig(maxRequests = 2, windowMillis = 60_000L),
     ) { client ->
-        val first = client.postLogin(username = "missing_user", password = "wrong-password")
-        first.requireStatus(HttpStatusCode.Unauthorized, "first login")
+        val first = client.postLogin(
+            username = "missing_user",
+            password = "wrong-password"
+        )
+        first.requireStatus(
+            expected = HttpStatusCode.Unauthorized,
+            context = "first login"
+        )
         assertEquals("no-store", first.headers[HttpHeaders.CacheControl])
 
-        client.postLogin(username = "missing_user", password = "wrong-password")
-            .requireStatus(HttpStatusCode.Unauthorized, "second login")
+        client.postLogin(
+            username = "missing_user",
+            password = "wrong-password"
+        ).requireStatus(
+            expected = HttpStatusCode.Unauthorized,
+            context = "second login"
+        )
 
-        val limited = client.postLogin(username = "missing_user", password = "wrong-password")
+        val limited = client.postLogin(
+            username = "missing_user",
+            password = "wrong-password"
+        )
         assertApiError(
             response = limited,
             expectedStatus = HttpStatusCode.TooManyRequests,

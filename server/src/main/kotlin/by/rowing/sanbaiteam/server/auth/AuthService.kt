@@ -133,17 +133,18 @@ internal class AuthService(
             ).use { statement ->
                 statement.setString(1, tokenHash)
                 statement.executeQuery().use { result ->
-                    if (!result.next()) {
-                        return@read null
+                    if (result.next()) {
+                        AuthenticatedUser(
+                            id = result.getString("id"),
+                            username = result.getString(USERNAME),
+                            inviteCode = result.getString(INVITE_CODE),
+                        )
+                    } else {
+                        throw unauthorized()
                     }
-                    AuthenticatedUser(
-                        id = result.getString("id"),
-                        username = result.getString(USERNAME),
-                        inviteCode = result.getString(INVITE_CODE),
-                    )
                 }
             }
-        } ?: throw unauthorized()
+        }
     }
 
     private fun insertUser(
@@ -171,27 +172,27 @@ internal class AuthService(
     private fun findStoredUser(
         connection: Connection,
         username: String,
-    ): StoredUser? =
-        connection.prepareStatement(
-            """
-            SELECT id, $USERNAME, password_hash, $INVITE_CODE
-            FROM users
-            WHERE $USERNAME = ?
-            """.trimIndent()
-        ).use { statement ->
-            statement.setString(1, username)
-            statement.executeQuery().use { result ->
-                if (!result.next()) {
-                    return@use null
-                }
+    ): StoredUser? = connection.prepareStatement(
+        """
+        SELECT id, $USERNAME, password_hash, $INVITE_CODE
+        FROM users
+        WHERE $USERNAME = ?
+        """.trimIndent()
+    ).use { statement ->
+        statement.setString(1, username)
+        statement.executeQuery().use { result ->
+            if (result.next()) {
                 StoredUser(
                     id = result.getString("id"),
                     username = result.getString(USERNAME),
                     passwordHash = result.getString("password_hash"),
                     inviteCode = result.getString(INVITE_CODE),
                 )
+            } else {
+                null
             }
         }
+    }
 
     private fun createSession(
         connection: Connection,

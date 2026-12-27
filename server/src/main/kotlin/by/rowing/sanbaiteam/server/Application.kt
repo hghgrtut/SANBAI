@@ -42,9 +42,7 @@ fun Application.configureServer(config: ServerConfig) {
     )
     val rateLimiter = RateLimiter(config = config.rateLimit)
 
-    install(ContentNegotiation) {
-        json(SyncJson)
-    }
+    install(ContentNegotiation) { json(SyncJson) }
     install(RequestBodyLimit) {
         bodyLimit { config.maxPushBytes }
     }
@@ -110,9 +108,7 @@ fun Application.configureServer(config: ServerConfig) {
         }
     }
 
-    environment.monitor.subscribe(ApplicationStopped) {
-        database.close()
-    }
+    environment.monitor.subscribe(ApplicationStopped) { database.close() }
 
     configureRoutes(
         authService = authService,

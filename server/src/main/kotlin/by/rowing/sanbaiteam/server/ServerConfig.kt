@@ -52,19 +52,15 @@ data class ServerConfig(
         private const val MIN_PORT = 1
         private const val MAX_PORT = 65535
 
-        fun fromEnvironment(
-            environment: Map<String, String> = System.getenv(),
-        ): ServerConfig {
-            val rawCost = environment[ENV_BCRYPT_COST]?.toIntOrNull()
-            return ServerConfig(
-                host = environment[ENV_HOST]?.takeIf { it.isNotBlank() } ?: DEFAULT_HOST,
-                port = environment[ENV_PORT]?.toIntOrNull()?.takeIf { it in MIN_PORT..MAX_PORT } ?: DEFAULT_PORT,
-                dataDir = Paths.get(environment[ENV_DATA_DIR]?.takeIf { it.isNotBlank() } ?: DEFAULT_DATA_DIR),
-                maxPushBytes = environment[ENV_MAX_PUSH_BYTES]?.toLongOrNull()?.takeIf { it > 0L }
-                    ?: DEFAULT_MAX_PUSH_BYTES,
-                bcryptCost = rawCost?.coerceIn(MIN_BCRYPT_COST, MAX_BCRYPT_COST) ?: DEFAULT_BCRYPT_COST,
-            )
-        }
+        fun fromEnvironment(environment: Map<String, String> = System.getenv()): ServerConfig = ServerConfig(
+            host = environment[ENV_HOST]?.takeIf { it.isNotBlank() } ?: DEFAULT_HOST,
+            port = environment[ENV_PORT]?.toIntOrNull()?.takeIf { it in MIN_PORT..MAX_PORT } ?: DEFAULT_PORT,
+            dataDir = Paths.get(environment[ENV_DATA_DIR]?.takeIf { it.isNotBlank() } ?: DEFAULT_DATA_DIR),
+            maxPushBytes = environment[ENV_MAX_PUSH_BYTES]?.toLongOrNull()?.takeIf { it > 0L }
+                ?: DEFAULT_MAX_PUSH_BYTES,
+            bcryptCost = environment[ENV_BCRYPT_COST]?.toIntOrNull()?.coerceIn(MIN_BCRYPT_COST, MAX_BCRYPT_COST)
+                ?: DEFAULT_BCRYPT_COST,
+        )
 
         private const val ENV_HOST = "SANBAI_HOST"
         private const val ENV_PORT = "SANBAI_PORT"

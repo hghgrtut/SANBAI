@@ -21,8 +21,8 @@ internal class SyncAccessTest : ApiTestBase() {
         val trainingId = newUuid()
 
         val pushed = client.push(
-            athlete.token,
-            SyncPushRequest(
+            token = athlete.token,
+            request = SyncPushRequest(
                 athletes = listOf(athleteDto(id = athleteId)),
                 weights = listOf(weightDto(athleteId = athleteId)),
                 trainings = listOf(
