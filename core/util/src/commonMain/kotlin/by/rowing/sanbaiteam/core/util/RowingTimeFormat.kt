@@ -8,7 +8,6 @@ import kotlin.math.roundToLong
 object RowingTimeFormat {
 
     private const val MILLIS_PER_MINUTE = TimeUtils.MILLIS_PER_SECOND * TimeUtils.SECONDS_PER_MINUTE
-    private const val SECONDS_PER_HOUR = 3_600
     private const val METERS_PER_KILOMETER = 1_000.0
     private const val TENTH_PER_SECOND = 10L
     private const val PACE_DISTANCE_METERS = 500

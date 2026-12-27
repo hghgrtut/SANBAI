@@ -23,10 +23,10 @@ object RowingPower {
     private const val MILLIS_PER_TENTH = 100L
 
     /** Мощность по темпу на 500 м (миллисекунды на 500 м). */
-    fun wattsFromPaceRowErg(paceMillis: Long): Int? {
-        if (paceMillis <= 0L) return null
-        val paceSeconds = paceMillis / MILLIS_PER_SECOND
-        return wattsFromSpeed(speedMetersPerSecond = PACE_DISTANCE_METERS / paceSeconds)
+    fun wattsFromPaceRowErg(paceMillis: Long): Int? = if (paceMillis <= 0L) {
+        null
+    } else {
+        wattsFromSpeed(speedMetersPerSecond = PACE_DISTANCE_METERS / (paceMillis / MILLIS_PER_SECOND))
     }
 
     /** Мощность по скорости в м/с. */
@@ -40,7 +40,9 @@ object RowingPower {
         watts: Double,
         coefficient: Double = ROW_ERG_COEFFICIENT,
     ): Long? {
-        if (watts <= 0.0 || coefficient <= 0.0) return null
+        if (watts <= 0.0 || coefficient <= 0.0) {
+            return null
+        }
         val speed = (watts / coefficient).pow(CUBE_ROOT_EXPONENT)
         val paceMillis = PACE_DISTANCE_METERS / speed * MILLIS_PER_SECOND
         return (paceMillis / MILLIS_PER_TENTH).roundToLong() * MILLIS_PER_TENTH
