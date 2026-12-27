@@ -123,12 +123,13 @@ internal class SyncApiSerializationTest {
 
     @Test
     fun `api error decodes without message`() {
+        val error = ApiErrorCodes.NOT_FOUND
         val decoded = SyncJson.decodeFromString(
             ApiError.serializer(),
-            """{"error":"${ApiErrorCodes.NOT_FOUND}"}""",
+            """{"error":"$error"}""",
         )
 
-        assertEquals(ApiErrorCodes.NOT_FOUND, decoded.error)
+        assertEquals(error, decoded.error)
         assertEquals(null, decoded.message)
     }
 }

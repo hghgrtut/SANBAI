@@ -7,6 +7,7 @@ import java.nio.file.Paths
 import java.sql.DriverManager
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
@@ -190,6 +191,22 @@ internal class ServerConfigTest {
         assertEquals(8080, invalid.port)
         assertEquals(32L * 1024L * 1024L, invalid.maxPushBytes)
         assertEquals(12, invalid.bcryptCost)
+
+        val outOfRange = ServerConfig.fromEnvironment(
+            mapOf(
+                "SANBAI_PORT" to "70000",
+                "SANBAI_MAX_PUSH_BYTES" to "0",
+            )
+        )
+        assertEquals(8080, outOfRange.port)
+        assertEquals(32L * 1024L * 1024L, outOfRange.maxPushBytes)
+    }
+
+    @Test
+    fun `invalid programmatic config is rejected`() {
+        assertFailsWith<IllegalArgumentException> { ServerConfig(port = 0) }
+        assertFailsWith<IllegalArgumentException> { ServerConfig(maxPushBytes = 0L) }
+        assertFailsWith<IllegalArgumentException> { RateLimitConfig(maxRequests = 0) }
     }
 }
 

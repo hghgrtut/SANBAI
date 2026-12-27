@@ -6,13 +6,18 @@ backend) должен сохранять это поведение либо вы
 
 ## 1. Транспорт и аутентификация
 
-- Базовый путь API — `/api/v1`.
+- Базовый путь API — `/api/v1`; проверка живости — `GET /health` → `200 {"status":"ok"}`.
 - Аутентификация — заголовок `Authorization: Bearer <token>`.
 - Токен непрозрачен: клиент не закладывается на JWT, его формат, срок жизни и наличие
   refresh-механизма. Обновление/хранение сессии скрывает клиентский `AuthGateway`/`SessionStore`.
 - `userId` и `ownerAccountId` — непрозрачные строки. Клиент не должен парсить их как UUID
   или выводить из них права доступа.
-- ID спортсменов и тренировок генерирует клиент (UUID); сервер не переназначает ID.
+- ID спортсменов и тренировок генерирует клиент (UUID). Сервер не переназначает ID,
+  приводит их к каноническому нижнему регистру и возвращает в этом виде.
+- `TrainingDto.type` — одно из значений `SyncTrainingType` из `:core:sync-api`
+  (`CONCEPT_ROW_ERG`, `RP_3`, `CONCEPT_BIKE_ERG`, `WATT_BIKE`, `SINGLE`, `DOUBLE`,
+  `QUADRUPLE`, `PAIR`, `FOUR`, `EIGHT`); имена совпадают с клиентским `TrainingPieceType`.
+- Ответы `/api/v1` выставляют `Cache-Control: no-store`.
 - JSON-конфигурация общая — `SyncJson`: `ignoreUnknownKeys = true`,
   `explicitNulls = false`, `encodeDefaults = true`. Новые поля добавляются только
   опциональными и со значениями по умолчанию; существующие поля не переименовываются и не
@@ -23,7 +28,8 @@ backend) должен сохранять это поведение либо вы
 - `POST /sync/push` атомарен: ошибка в любой строке откатывает весь запрос.
 - Конфликты решаются по принципу last-write-wins по факту прихода запроса на сервер.
 - Вес ключуется парой `(athleteId, dateMillis)`.
-- `pieces` тренировки заменяются целиком; порядок `order` в пределах тренировки уникален.
+- `pieces` тренировки заменяются целиком; порядок `order` в пределах тренировки уникален
+  и является 0-based (в UI отрезок нумеруется с 1, в контракте — с 0).
 - `sourceFileBase64` передаётся только в push. Если у существующей тренировки в push нет
   base64, её файл и метаданные сохраняются.
 - `GET /sync/pull?since=N` возвращает строки с `revision > N` для текущего пользователя и
@@ -34,6 +40,9 @@ backend) должен сохранять это поведение либо вы
 - `revision` в ответе pull — курсор снимка; клиент сохраняет его для следующего запроса.
 - Пустой push не создаёт новых данных и возвращает текущий `revision`.
 - Удаления на этапе 1 локальные и между устройствами не синхронизируются.
+- Максимальный размер тела HTTP-запроса — 32 МиБ по умолчанию (`SANBAI_MAX_PUSH_BYTES`),
+  при превышении — `413 payload_too_large`. Клиент разбивает крупный push на несколько
+  запросов так, чтобы каждый укладывался в лимит.
 
 ## 3. Доступ
 
@@ -45,6 +54,10 @@ backend) должен сохранять это поведение либо вы
 - `ownerAccountId` в push может отсутствовать; владелец всегда определяется по токену.
   В pull поле заполняется сервером, но клиент не должен использовать его для собственной
   проверки прав — доступ контролирует backend.
+- Эндпоинты `/auth/register` и `/auth/login` ограничены по частоте: по умолчанию
+  10 запросов в минуту на комбинацию адреса клиента и имени аккаунта и 100 запросов
+  в минуту на адрес клиента; `/links` — 10 запросов в минуту на аккаунт.
+  При превышении — `429 too_many_requests`. (Нужно проверить, не агрегируются ли адреса разных клиентов в один)
 
 ## 4. Файлы
 
@@ -57,12 +70,32 @@ backend) должен сохранять это поведение либо вы
   1..16); пользовательское имя файла не используется.
 - `sourceFileBase64` декодируется из base64; некорректный base64 — ошибка `invalid_base64`.
 
-## 5. Ошибки
+## 5. Ошибки и эндпоинты
 
 - Формат: JSON `{"error":"код","message":"..."}`; `message` может отсутствовать.
-- Коды ошибок — константы `ApiErrorCodes` из `:core:sync-api`.
-- Клиент маппит `error` в доменную ошибку и не зависит от текста `message`.
-- HTTP-статус и код ошибки — часть контракта; текст `message` — нет.
+  Неизвестные маршруты, неподдерживаемые методы и неподдерживаемый `Content-Type` тоже
+  возвращают JSON-ошибку.
+- Коды ошибок — константы `ApiErrorCodes` из `:core:sync-api`; HTTP-статус и код ошибки —
+  часть контракта, текст `message` — нет. Клиент маппит `error` в доменную ошибку.
+
+| Метод и путь | Аутентификация | Успех | Ошибки (HTTP → `error`) |
+|---|---|---|---|
+| `GET /health` | нет | `200 {"status":"ok"}` | — |
+| `POST /api/v1/auth/register` | нет | `201 AuthResponse` | `400 invalid_request`, `409 username_taken`, `413 payload_too_large`, `429 too_many_requests` |
+| `POST /api/v1/auth/login` | нет | `200 AuthResponse` | `400 invalid_request`, `401 invalid_credentials`, `413 payload_too_large`, `429 too_many_requests` |
+| `POST /api/v1/auth/logout` | Bearer | `204` | `401 unauthorized` |
+| `GET /api/v1/me` | Bearer | `200 MeDto` | `401 unauthorized` |
+| `POST /api/v1/links` | Bearer | `200 LinkResponse` | `400 invalid_request / own_invite_code`, `401 unauthorized`, `404 invite_not_found`, `429 too_many_requests` |
+| `POST /api/v1/sync/push` | Bearer | `200 SyncPushResponse` | `400 invalid_request / invalid_base64 / unknown_athlete`, `401 unauthorized`, `403 forbidden`, `413 payload_too_large` |
+| `GET /api/v1/sync/pull?since=N` | Bearer | `200 SyncPullResponse` | `400 invalid_request`, `401 unauthorized` |
+| `GET /api/v1/files/{trainingId}` | Bearer | `200` (байты файла) | `401 unauthorized`, `404 not_found` |
+| Прочие необработанные ошибки | — | — | `500 internal_error` |
+| Неизвестный путь / метод / тип медиа | — | — | `404 not_found`, `405 invalid_request`, `415 invalid_request` |
+
+Поля DTO и их типы фиксируются в `:core:sync-api`: `RegisterRequest`, `LoginRequest`,
+`AuthResponse`, `MeDto`, `LinkRequest`, `LinkResponse`, `SyncPushRequest`,
+`SyncPushResponse`, `SyncPullResponse`, `AthleteDto`, `WeightDto`, `TrainingDto`,
+`PieceDto`, `ApiError`, `SyncTrainingType`.
 
 ## 6. Детали реализации, на которые нельзя опираться
 
@@ -72,6 +105,7 @@ backend) должен сохранять это поведение либо вы
 - Путь хранения файла `files/<sha256>` и наличие/отсутствие сиротских файлов.
 - Конкретные тексты `message` и внутренние коды исключений.
 - Наличие и состав таблиц/индексов БД.
+- Точные значения лимитов частоты и размера тела (могут меняться конфигурацией сервера).
 
 ## 7. Заметки для миграции
 

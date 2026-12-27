@@ -79,7 +79,7 @@ internal suspend fun HttpClient.pushLwwUpdate(
             trainingDto(
                 id = trainingId,
                 dateMillis = 1_800_000_000_000L,
-                type = "INTERVAL",
+                type = "DOUBLE",
                 pieces = listOf(
                     pieceDto(
                         athleteId = athleteId,
@@ -170,6 +170,36 @@ private suspend fun HttpClient.assertInvalidPushPayloadsRejected(
                     type = "  ",
                 )
             )
+        ),
+    )
+    assertPushRejected(
+        token = token,
+        request = SyncPushRequest(
+            trainings = listOf(
+                trainingDto(
+                    id = newUuid(),
+                    type = "INTERVAL",
+                )
+            )
+        ),
+    )
+    assertPushRejected(
+        token = token,
+        request = SyncPushRequest(athletes = listOf(athleteDto(id = newUuid(), name = "  "))),
+    )
+    assertPushRejected(
+        token = token,
+        request = SyncPushRequest(weights = listOf(weightDto(athleteId = athleteId, weightTenths = -1))),
+    )
+    assertPushRejected(
+        token = token,
+        request = SyncPushRequest(
+            trainings = listOf(
+                trainingDto(
+                    id = newUuid(),
+                    pieces = listOf(pieceDto(athleteId = athleteId, order = -1)),
+                )
+            ),
         ),
     )
     assertPushRejected(

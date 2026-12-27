@@ -47,11 +47,13 @@ internal fun testConfig(
     dataDir = dataDir,
     maxPushBytes = maxPushBytes,
     bcryptCost = 4,
+    rateLimit = RateLimitConfig(maxRequests = 1_000),
 )
 
 internal fun runServer(
     dataDir: Path,
     maxPushBytes: Long = TEST_MAX_PUSH_BYTES,
+    rateLimit: RateLimitConfig = RateLimitConfig(maxRequests = 1_000),
     block: suspend ApplicationTestBuilder.(HttpClient) -> Unit,
 ) = testApplication {
     application {
@@ -59,7 +61,7 @@ internal fun runServer(
             testConfig(
                 dataDir = dataDir,
                 maxPushBytes = maxPushBytes,
-            )
+            ).copy(rateLimit = rateLimit)
         )
     }
     block(

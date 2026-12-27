@@ -85,6 +85,31 @@ internal class SyncPushPullTest : ApiTestBase() {
     }
 
     @Test
+    fun `uppercase uuids are normalized to canonical lowercase`() = runServer(tempDir()) { client ->
+        val athlete = client.register("athlete")
+        val athleteId = newUuid()
+        val trainingId = newUuid()
+
+        client.push(
+            token = athlete.token,
+            request = SyncPushRequest(
+                athletes = listOf(athleteDto(id = athleteId.uppercase())),
+                trainings = listOf(
+                    trainingDto(
+                        id = trainingId.uppercase(),
+                        pieces = listOf(pieceDto(athleteId = athleteId.uppercase())),
+                    )
+                ),
+            ),
+        )
+
+        val pulled = client.pull(athlete.token, since = 0L)
+        assertEquals(athleteId, pulled.athletes.single().id)
+        assertEquals(trainingId, pulled.trainings.single().id)
+        assertEquals(athleteId, pulled.trainings.single().pieces.single().athleteId)
+    }
+
+    @Test
     fun `pull returns only rows newer than cursor`() = runServer(tempDir()) { client ->
         val athlete = client.register("athlete")
         val athleteId = newUuid()
@@ -212,7 +237,7 @@ internal class SyncPushPullTest : ApiTestBase() {
 
         val training = pulled.trainings.single()
         assertEquals(1_800_000_000_000L, training.dateMillis)
-        assertEquals("INTERVAL", training.type)
+        assertEquals("DOUBLE", training.type)
         assertEquals(1, training.pieces.size)
         assertEquals(5, training.pieces.single().order)
         assertEquals(500, training.pieces.single().distanceMeters)
@@ -234,7 +259,7 @@ internal class SyncPushPullTest : ApiTestBase() {
                     trainingDto(
                         id = trainingId,
                         dateMillis = 1_800_000_000_000L,
-                        type = "INTERVAL",
+                        type = "DOUBLE",
                         sourceFileExtension = ".CSV",
                         sourceFileBase64 = base64Of(secondBytes),
                     )

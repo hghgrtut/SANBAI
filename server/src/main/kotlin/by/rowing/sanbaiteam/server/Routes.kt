@@ -5,17 +5,21 @@ import by.rowing.sanbaiteam.server.auth.AuthenticatedUser
 import by.rowing.sanbaiteam.server.links.LinkService
 import by.rowing.sanbaiteam.server.sync.SyncService
 import by.rowing.sanbaiteam.sync.api.ApiErrorCodes
-import by.rowing.sanbaiteam.sync.api.link.dto.LinkRequest
 import by.rowing.sanbaiteam.sync.api.auth.dto.LoginRequest
 import by.rowing.sanbaiteam.sync.api.auth.dto.MeDto
 import by.rowing.sanbaiteam.sync.api.auth.dto.RegisterRequest
+import by.rowing.sanbaiteam.sync.api.link.dto.LinkRequest
 import by.rowing.sanbaiteam.sync.api.sync.dto.SyncPushRequest
 import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
-import io.ktor.server.plugins.PayloadTooLargeException
 import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationCall
+import io.ktor.server.application.createRouteScopedPlugin
+import io.ktor.server.plugins.PayloadTooLargeException
+import io.ktor.server.plugins.origin
 import io.ktor.server.request.receive
+import io.ktor.server.response.header
 import io.ktor.server.response.respond
 import io.ktor.server.response.respondFile
 import io.ktor.server.response.respondText
@@ -32,18 +36,30 @@ private const val ROUTE_API_V1 = "/api/v1"
 private const val HEADER_AUTHORIZATION = "Authorization"
 private const val PARAM_TRAINING_ID = "trainingId"
 private const val QUERY_SINCE = "since"
+private const val NO_STORE = "no-store"
 
 private data class AuthContext(
     val user: AuthenticatedUser,
     val token: String,
 )
 
+private val NoStorePlugin = createRouteScopedPlugin("NoStore") {
+    onCall { call ->
+        call.response.header(
+            name = HttpHeaders.CacheControl,
+            value = NO_STORE
+        )
+    }
+}
+
 internal fun Application.configureRoutes(
     authService: AuthService,
     linkService: LinkService,
     syncService: SyncService,
+    rateLimiter: RateLimiter,
 ) {
     routing {
+        install(NoStorePlugin)
         get(ROUTE_HEALTH) {
             call.respondText(
                 text = HEALTH_RESPONSE,
@@ -52,16 +68,23 @@ internal fun Application.configureRoutes(
             )
         }
         route(ROUTE_API_V1) {
-            configureAuthRoutes(authService)
-            configureLinkRoutes(authService, linkService)
+            configureAuthRoutes(authService, rateLimiter)
+            configureLinkRoutes(authService, linkService, rateLimiter)
             configureSyncRoutes(authService, syncService)
         }
     }
 }
 
-private fun io.ktor.server.routing.Route.configureAuthRoutes(authService: AuthService) {
+private fun io.ktor.server.routing.Route.configureAuthRoutes(
+    authService: AuthService,
+    rateLimiter: RateLimiter,
+) {
     post("/auth/register") {
         val request = call.receiveJson<RegisterRequest>()
+        rateLimiter.checkRegister(
+            remoteAddress = call.request.origin.remoteAddress,
+            username = request.username,
+        )
         val response = authService.register(
             username = request.username,
             password = request.password,
@@ -73,6 +96,10 @@ private fun io.ktor.server.routing.Route.configureAuthRoutes(authService: AuthSe
     }
     post("/auth/login") {
         val request = call.receiveJson<LoginRequest>()
+        rateLimiter.checkLogin(
+            remoteAddress = call.request.origin.remoteAddress,
+            username = request.username,
+        )
         val response = authService.login(
             username = request.username,
             password = request.password,
@@ -96,9 +123,11 @@ private fun io.ktor.server.routing.Route.configureAuthRoutes(authService: AuthSe
 private fun io.ktor.server.routing.Route.configureLinkRoutes(
     authService: AuthService,
     linkService: LinkService,
+    rateLimiter: RateLimiter,
 ) {
     post("/links") {
         val auth = call.authenticate(authService)
+        rateLimiter.checkLink(userId = auth.user.id)
         val request = call.receiveJson<LinkRequest>()
         val response = linkService.linkByInviteCode(
             user = auth.user,

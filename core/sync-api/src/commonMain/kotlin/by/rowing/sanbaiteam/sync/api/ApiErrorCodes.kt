@@ -16,5 +16,6 @@ object ApiErrorCodes {
     const val INVALID_BASE64 = "invalid_base64"
     const val UNKNOWN_ATHLETE = "unknown_athlete"
     const val PAYLOAD_TOO_LARGE = "payload_too_large"
+    const val TOO_MANY_REQUESTS = "too_many_requests"
     const val INTERNAL = "internal_error"
 }

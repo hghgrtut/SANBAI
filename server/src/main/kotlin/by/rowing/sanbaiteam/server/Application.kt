@@ -21,6 +21,7 @@ import io.ktor.server.plugins.bodylimit.RequestBodyLimit
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.plugins.statuspages.StatusPages
 import io.ktor.server.response.respond
+import kotlinx.coroutines.CancellationException
 
 private const val DATABASE_FILE_NAME = "sanbai.db"
 private const val FILES_DIR_NAME = "files"
@@ -39,6 +40,7 @@ fun Application.configureServer(config: ServerConfig) {
         database = database,
         fileStorage = fileStorage,
     )
+    val rateLimiter = RateLimiter(config = config.rateLimit)
 
     install(ContentNegotiation) {
         json(SyncJson)
@@ -66,12 +68,43 @@ fun Application.configureServer(config: ServerConfig) {
             )
         }
         exception<Throwable> { call, cause ->
+            if (cause is CancellationException) {
+                throw cause
+            }
             applicationLog.error("Unhandled error", cause)
             call.respond(
                 status = HttpStatusCode.InternalServerError,
                 message = ApiError(
                     error = ApiErrorCodes.INTERNAL,
                     message = "Internal server error",
+                ),
+            )
+        }
+        status(HttpStatusCode.NotFound) { call, status ->
+            // TODO: продумать логику для ApiErrorCodes.INVITE_NOT_FOUND
+            call.respond(
+                status = status,
+                message = ApiError(
+                    error = ApiErrorCodes.NOT_FOUND,
+                    message = "Not found",
+                ),
+            )
+        }
+        status(HttpStatusCode.MethodNotAllowed) { call, status ->
+            call.respond(
+                status = status,
+                message = ApiError(
+                    error = ApiErrorCodes.INVALID_REQUEST,
+                    message = "Method not allowed",
+                ),
+            )
+        }
+        status(HttpStatusCode.UnsupportedMediaType) { call, status ->
+            call.respond(
+                status = status,
+                message = ApiError(
+                    error = ApiErrorCodes.INVALID_REQUEST,
+                    message = "Unsupported media type",
                 ),
             )
         }
@@ -85,5 +118,6 @@ fun Application.configureServer(config: ServerConfig) {
         authService = authService,
         linkService = linkService,
         syncService = syncService,
+        rateLimiter = rateLimiter,
     )
 }

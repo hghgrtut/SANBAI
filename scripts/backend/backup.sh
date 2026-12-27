@@ -27,6 +27,15 @@ if [ -e "$DESTINATION" ]; then
 fi
 mkdir -p "$DESTINATION"
 
+cleanup_on_failure() {
+    local status=$?
+    if [ "$status" -ne 0 ] && [ "${KEEP_BACKUP_ON_FAILURE:-0}" != "1" ]; then
+        echo "Backup failed, removing incomplete $DESTINATION" >&2
+        rm -rf "$DESTINATION"
+    fi
+}
+trap cleanup_on_failure EXIT
+
 # Сначала снимок БД: сервер пишет файл на диск до коммита транзакции,
 # поэтому последующее копирование files гарантированно захватит все файлы из снимка.
 python3 - "$DB_FILE" "$DESTINATION/sanbai.db" <<'PY'
@@ -59,4 +68,5 @@ if command -v sha256sum >/dev/null 2>&1; then
     (cd "$DESTINATION" && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
 fi
 
+trap - EXIT
 echo "$DESTINATION"

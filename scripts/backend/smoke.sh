@@ -28,7 +28,10 @@ with open(sys.argv[1], "r", encoding="utf-8") as handle:
 value = data
 for key in sys.argv[2:]:
     value = value[key]
-print(value)
+if isinstance(value, bool):
+    print(str(value).lower())
+else:
+    print(value)
 ' "$1" "${@:2}"
 }
 
@@ -95,7 +98,7 @@ STATUS="$(curl -sS -o "$TMP_DIR/link_response.json" -w '%{http_code}' \
     "$BASE_URL/api/v1/links")"
 check_status "200" "$STATUS" "link"
 LINKED="$(json_get "$TMP_DIR/link_response.json" alreadyLinked)"
-if [ "$LINKED" != "False" ]; then
+if [ "$LINKED" != "false" ]; then
     echo "FAIL: expected alreadyLinked=false, got $LINKED" >&2
     exit 1
 fi

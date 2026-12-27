@@ -7,6 +7,7 @@ import by.rowing.sanbaiteam.server.db.Database
 import by.rowing.sanbaiteam.server.db.RevisionStore
 import by.rowing.sanbaiteam.server.files.FileStorage
 import by.rowing.sanbaiteam.sync.api.ApiErrorCodes
+import by.rowing.sanbaiteam.sync.api.sync.SyncTrainingType
 import by.rowing.sanbaiteam.sync.api.sync.dto.AthleteDto
 import by.rowing.sanbaiteam.sync.api.sync.dto.PieceDto
 import by.rowing.sanbaiteam.sync.api.sync.dto.SyncPullResponse
@@ -107,8 +108,9 @@ internal class SyncService(
     suspend fun findFile(
         user: AuthenticatedUser,
         trainingId: String,
-    ): Path? =
-        database.read { connection ->
+    ): Path? {
+        val normalizedId = trainingId.takeIf { UUID_PATTERN.matches(it) }?.lowercase() ?: return null
+        return database.read { connection ->
             val sha256 = connection.prepareStatement(
                 """
                 SELECT t.$SOURCE_FILE_SHA256
@@ -124,7 +126,7 @@ internal class SyncService(
                   )
                 """.trimIndent()
             ).use { statement ->
-                statement.setString(1, trainingId)
+                statement.setString(1, normalizedId)
                 statement.setString(2, user.id)
                 statement.setString(3, user.id)
                 statement.executeQuery().use { result ->
@@ -135,6 +137,7 @@ internal class SyncService(
                 fileStorage.pathFor(sha256).takeIf { path -> Files.exists(path) }
             }
         }
+    }
 
     private fun upsertAthlete(
         connection: Connection,
@@ -142,8 +145,14 @@ internal class SyncService(
         revision: Long,
         athlete: AthleteDto,
     ) {
-        requireUuid(athlete.id, "athlete.id")
-        val existingOwnerId = ownerOfAthlete(connection, athlete.id)
+        val athleteId = normalizeUuid(athlete.id, "athlete.id")
+        if (athlete.name.isBlank() || athlete.name.length > MAX_NAME_LENGTH) {
+            throw invalidRequest("Field 'athlete.name' must be 1..$MAX_NAME_LENGTH characters")
+        }
+        if ((athlete.speedCoachSerial?.length ?: 0) > MAX_SERIAL_LENGTH) {
+            throw invalidRequest("Field 'athlete.speedCoachSerial' is too long")
+        }
+        val existingOwnerId = ownerOfAthlete(connection, athleteId)
         if (existingOwnerId == null) {
             connection.prepareStatement(
                 """
@@ -153,7 +162,7 @@ internal class SyncService(
                 VALUES (?, ?, ?, ?, ?, ?, ?)
                 """.trimIndent()
             ).use { statement ->
-                statement.setString(1, athlete.id)
+                statement.setString(1, athleteId)
                 statement.setString(2, ownerId)
                 statement.setString(3, athlete.name)
                 statement.setLong(4, athlete.dateOfBirthMillis)
@@ -179,7 +188,7 @@ internal class SyncService(
             statement.setInt(3, if (athlete.isMale) 1 else 0)
             statement.setString(4, athlete.speedCoachSerial)
             statement.setLong(5, revision)
-            statement.setString(6, athlete.id)
+            statement.setString(6, athleteId)
             statement.setString(7, ownerId)
             statement.executeUpdate()
         }
@@ -191,8 +200,11 @@ internal class SyncService(
         revision: Long,
         weight: WeightDto,
     ) {
-        requireUuid(weight.athleteId, "weight.athleteId")
-        ensureOwnedAthlete(connection, weight.athleteId, ownerId)
+        val athleteId = normalizeUuid(weight.athleteId, "weight.athleteId")
+        if (weight.weightTenths !in 0..MAX_WEIGHT_TENTHS) {
+            throw invalidRequest("Field 'weight.weightTenths' must be in 0..$MAX_WEIGHT_TENTHS")
+        }
+        ensureOwnedAthlete(connection, athleteId, ownerId)
         connection.prepareStatement(
             """
             INSERT INTO athlete_weights ($ATHLETE_ID, $DATE_MILLIS, weight_tenths, server_revision)
@@ -202,7 +214,7 @@ internal class SyncService(
                 server_revision = excluded.server_revision
             """.trimIndent()
         ).use { statement ->
-            statement.setString(1, weight.athleteId)
+            statement.setString(1, athleteId)
             statement.setLong(2, weight.dateMillis)
             statement.setInt(3, weight.weightTenths)
             statement.setLong(4, revision)
@@ -216,22 +228,24 @@ internal class SyncService(
         revision: Long,
         training: TrainingDto,
     ) {
-        requireUuid(training.id, "training.id")
-        if (training.type.isBlank()) {
-            throw invalidRequest("Training type must not be blank")
+        val trainingId = normalizeUuid(training.id, "training.id")
+        if (SyncTrainingType.entries.none { it.name == training.type }) {
+            throw invalidRequest("Unsupported training type")
         }
-        val existing = findTrainingState(connection, training.id)
+        val existing = findTrainingState(connection, trainingId)
         if (existing != null && existing.ownerId != ownerId) {
             throw forbidden("Training belongs to another account")
         }
 
         val orders = HashSet<Int>()
-        training.pieces.forEach { piece ->
-            requireUuid(piece.athleteId, "piece.athleteId")
+        val pieces = training.pieces.map { piece ->
+            val pieceAthleteId = normalizeUuid(piece.athleteId, "piece.athleteId")
+            validatePiece(piece)
             if (!orders.add(piece.order)) {
                 throw invalidRequest("Duplicate piece order")
             }
-            ensureOwnedAthlete(connection, piece.athleteId, ownerId)
+            ensureOwnedAthlete(connection, pieceAthleteId, ownerId)
+            piece.copy(athleteId = pieceAthleteId)
         }
 
         val newFile = training.sourceFileBase64?.let { base64 ->
@@ -254,7 +268,7 @@ internal class SyncService(
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 """.trimIndent()
             ).use { statement ->
-                statement.setString(1, training.id)
+                statement.setString(1, trainingId)
                 statement.setString(2, ownerId)
                 statement.setLong(3, training.dateMillis)
                 statement.setString(4, training.type)
@@ -279,17 +293,17 @@ internal class SyncService(
                 statement.setString(4, fileSha256)
                 statement.setNullableLong(5, fileSizeBytes)
                 statement.setLong(6, revision)
-                statement.setString(7, training.id)
+                statement.setString(7, trainingId)
                 statement.setString(8, ownerId)
                 statement.executeUpdate()
             }
         }
 
         connection.prepareStatement("DELETE FROM training_pieces WHERE training_id = ?").use { statement ->
-            statement.setString(1, training.id)
+            statement.setString(1, trainingId)
             statement.executeUpdate()
         }
-        training.pieces.forEach { piece -> insertPiece(connection, training.id, piece) }
+        pieces.forEach { piece -> insertPiece(connection, trainingId, piece) }
     }
 
     private fun decodeAndStoreFile(
@@ -370,13 +384,16 @@ internal class SyncService(
     ).use { statement ->
         statement.setString(1, trainingId)
         statement.executeQuery().use { result ->
-            if (!result.next()) return@use null
-            TrainingState(
-                ownerId = result.getString(OWNER_ID),
-                fileExtension = result.getString(SOURCE_FILE_EXTENSION),
-                fileSha256 = result.getString(SOURCE_FILE_SHA256),
-                fileSizeBytes = result.getNullableLong(column = SOURCE_FILE_SIZE_BYTES),
-            )
+            if (result.next()) {
+                TrainingState(
+                    ownerId = result.getString(OWNER_ID),
+                    fileExtension = result.getString(SOURCE_FILE_EXTENSION),
+                    fileSha256 = result.getString(SOURCE_FILE_SHA256),
+                    fileSizeBytes = result.getNullableLong(column = SOURCE_FILE_SIZE_BYTES),
+                )
+            } else {
+                null
+            }
         }
     }
 
@@ -565,12 +582,24 @@ internal class SyncService(
         }
     }
 
-    private fun requireUuid(
+    private fun normalizeUuid(
         value: String,
         field: String,
-    ) {
+    ): String {
         if (!UUID_PATTERN.matches(value)) {
             throw invalidRequest("Field '$field' must be a UUID")
+        }
+        return value.lowercase()
+    }
+
+    private fun validatePiece(piece: PieceDto) {
+        when {
+            piece.order < 0 -> throw invalidRequest("Field 'piece.order' must be 0-based and non-negative")
+            piece.distanceMeters < 0 || piece.timeMillis < 0L ->
+                throw invalidRequest("Piece distance and time must be non-negative")
+
+            !piece.strokeRate.isFinite() || piece.strokeRate < 0.0 ->
+                throw invalidRequest("Field 'piece.strokeRate' must be finite and non-negative")
         }
     }
 
@@ -588,8 +617,14 @@ internal class SyncService(
 
     companion object {
 
-        private val UUID_PATTERN = Regex("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
+        private val UUID_PATTERN = Regex(
+            pattern = "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+            option = RegexOption.IGNORE_CASE,
+        )
         private const val MAX_EXTENSION_LENGTH = 16
+        private const val MAX_NAME_LENGTH = 128
+        private const val MAX_SERIAL_LENGTH = 64
+        private const val MAX_WEIGHT_TENTHS = 5_000
 
         private const val ATHLETE_BELONGS_TO_ANOTHER_ACCOUNT = "Athlete belongs to another account"
 

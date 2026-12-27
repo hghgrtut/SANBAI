@@ -30,6 +30,8 @@ internal class AuthService(
     private val passwordHasher: PasswordHasher,
 ) {
 
+    private val dummyPasswordHash: String = passwordHasher.hash("dummy-password-for-timing-equalization")
+
     suspend fun register(
         username: String,
         password: String,
@@ -81,14 +83,13 @@ internal class AuthService(
         }
 
         val storedUser = database.read { connection -> findStoredUser(connection, normalizedUsername) }
-            ?: throw invalidCredentials()
         val verified = withContext(Dispatchers.Default) {
             passwordHasher.verify(
                 password = password,
-                passwordHash = storedUser.passwordHash
+                passwordHash = storedUser?.passwordHash ?: dummyPasswordHash,
             )
         }
-        if (!verified) {
+        if (storedUser == null || !verified) {
             throw invalidCredentials()
         }
 
@@ -198,7 +199,6 @@ internal class AuthService(
     ): String {
         val token = SecureTokens.newSessionToken()
         connection.prepareStatement(
-
             "INSERT INTO sessions (token_hash, user_id, created_at) VALUES (?, ?, ?)"
         ).use { statement ->
             statement.setString(1, Hashing.sha256Hex(token))

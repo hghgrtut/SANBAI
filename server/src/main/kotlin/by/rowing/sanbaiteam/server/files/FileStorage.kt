@@ -1,6 +1,7 @@
 package by.rowing.sanbaiteam.server.files
 
 import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.FileAlreadyExistsException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
@@ -24,9 +25,13 @@ internal class FileStorage(private val filesDir: Path) {
         try {
             Files.write(tempFile, bytes)
             try {
-                Files.move(tempFile, target, StandardCopyOption.ATOMIC_MOVE)
-            } catch (_: AtomicMoveNotSupportedException) {
-                Files.move(tempFile, target)
+                try {
+                    Files.move(tempFile, target, StandardCopyOption.ATOMIC_MOVE)
+                } catch (_: AtomicMoveNotSupportedException) {
+                    Files.move(tempFile, target)
+                }
+            } catch (_: FileAlreadyExistsException) {
+                // другой вызов успел записать те же байты под тем же sha256
             }
         } finally {
             Files.deleteIfExists(tempFile)

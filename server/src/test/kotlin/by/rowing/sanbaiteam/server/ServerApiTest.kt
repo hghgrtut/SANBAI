@@ -7,6 +7,7 @@ import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.get
 import io.ktor.client.request.post
 import io.ktor.client.statement.bodyAsText
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -208,5 +209,40 @@ internal class ServerApiTest : ApiTestBase() {
             inviteCode = code
         )
         assertEquals(false, secondLinked.alreadyLinked)
+    }
+
+    @Test
+    fun `auth endpoints enforce rate limits and send no-store`() = runServer(
+        dataDir = tempDir(),
+        rateLimit = RateLimitConfig(maxRequests = 2, windowMillis = 60_000L),
+    ) { client ->
+        val first = client.postLogin(username = "missing_user", password = "wrong-password")
+        first.requireStatus(HttpStatusCode.Unauthorized, "first login")
+        assertEquals("no-store", first.headers[HttpHeaders.CacheControl])
+
+        client.postLogin(username = "missing_user", password = "wrong-password")
+            .requireStatus(HttpStatusCode.Unauthorized, "second login")
+
+        val limited = client.postLogin(username = "missing_user", password = "wrong-password")
+        assertApiError(
+            response = limited,
+            expectedStatus = HttpStatusCode.TooManyRequests,
+            expectedCode = ApiErrorCodes.TOO_MANY_REQUESTS,
+        )
+        assertEquals("no-store", limited.headers[HttpHeaders.CacheControl])
+    }
+
+    @Test
+    fun `unknown route and method return json api errors`() = runServer(tempDir()) { client ->
+        assertApiError(
+            response = client.get("/api/v1/unknown"),
+            expectedStatus = HttpStatusCode.NotFound,
+            expectedCode = ApiErrorCodes.NOT_FOUND,
+        )
+        assertApiError(
+            response = client.post("/api/v1/me"),
+            expectedStatus = HttpStatusCode.MethodNotAllowed,
+            expectedCode = ApiErrorCodes.INVALID_REQUEST,
+        )
     }
 }
