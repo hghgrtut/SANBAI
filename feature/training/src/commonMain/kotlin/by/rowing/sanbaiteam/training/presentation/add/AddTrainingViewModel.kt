@@ -238,7 +238,7 @@ internal class AddTrainingViewModel(
         updatePiece(pieceLocalId) { piece ->
             piece.copy(
                 strokeRateText = text,
-                strokeRate = RowingTimeFormat.parseStrokeRate(text) ?: 0.0
+                strokeRate = RowingTimeFormat.parsePositiveDecimal(text) ?: 0.0
             )
         }
     }
