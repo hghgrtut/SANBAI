@@ -198,7 +198,11 @@ internal class ListTrainingViewModel(
     override fun onDeleteConfirm() {
         changeState { copy(deleteConfirmationRequested = false) }
         viewModelScope.launch {
-            repository.deleteTrainings(state.selectedTrainingIds.toList())
+            repository.deleteTrainings(
+                trainingIds = state.items
+                    .filter { item -> item.trainingId in state.selectedTrainingIds && !item.isReadOnly }
+                    .map { item -> item.trainingId }
+            )
             changeState { copy(selectedTrainingIds = emptySet()) }
         }
     }

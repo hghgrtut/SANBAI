@@ -16,7 +16,7 @@ internal class AndroidTrainingImportStorage(private val context: Context) : Trai
         if (!dir.exists()) {
             dir.mkdirs()
         }
-        val safeExtension = fileExtension.trimStart('.').ifBlank { FIT_FILE_EXTENSION }
+        val safeExtension = safeTrainingFileExtension(raw = fileExtension)
         val deviceSerial = serial?.ifBlank { null } ?: "unknown"
         val fileName = "${trainingId}_${deviceSerial}_${System.currentTimeMillis()}.$safeExtension"
         val file = File(dir, fileName)

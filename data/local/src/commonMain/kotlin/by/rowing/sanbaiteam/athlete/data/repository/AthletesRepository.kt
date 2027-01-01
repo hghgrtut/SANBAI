@@ -56,4 +56,6 @@ interface AthletesRepository {
         athleteId: Long,
         dateMillis: Long,
     )
+
+    suspend fun isAthleteReadOnly(athleteId: Long): Boolean
 }

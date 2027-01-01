@@ -395,7 +395,13 @@ private fun AthleteSelectionTopBar(
                     contentDescription = stringResource(Res.string.athletes_export_selected_action)
                 )
             }
-            IconButton(onClick = actions::onDeleteClick) {
+            val hasWritableSelection = state.items.any { athlete ->
+                athlete.id in state.selectedAthleteIds && !athlete.isReadOnly
+            }
+            IconButton(
+                onClick = actions::onDeleteClick,
+                enabled = hasWritableSelection,
+            ) {
                 Icon(
                     imageVector = Icons.Default.Delete,
                     contentDescription = stringResource(Res.string.athletes_delete_action)

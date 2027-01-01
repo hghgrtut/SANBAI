@@ -12,6 +12,7 @@ import by.rowing.sanbaiteam.backup.data.model.SanbaiBackup
 import by.rowing.sanbaiteam.backup.data.serializer.BackupSerializer
 import by.rowing.sanbaiteam.backup.domain.model.BackupImportResult
 import by.rowing.sanbaiteam.core.annotation.AllowDetektPublic
+import by.rowing.sanbaiteam.core.data.local.sync.SyncLocalChanges
 import by.rowing.sanbaiteam.core.util.TimeUtils
 import by.rowing.sanbaiteam.core.util.nowInMillis
 import by.rowing.sanbaiteam.training.data.entity.TrainingAthletePieceEntity
@@ -31,7 +32,8 @@ class BackupRepository(
     private val athletesRepository: AthletesRepository,
     private val athleteWeightDao: AthleteWeightDao,
     private val importStorage: TrainingImportStorage,
-    private val backupSerializer: BackupSerializer
+    private val backupSerializer: BackupSerializer,
+    private val syncLocalChanges: SyncLocalChanges? = null,
 ) {
 
     suspend fun exportUnifiedBackup(
@@ -297,6 +299,7 @@ class BackupRepository(
                 ),
                 pieces = resolvedPieces.map { it.toEntity(trainingId = 0) },
             )
+            syncLocalChanges?.onTrainingCreated(localTrainingId = newTrainingId)
             restoreImportFile(
                 trainingId = newTrainingId,
                 training = training,
@@ -306,6 +309,7 @@ class BackupRepository(
                     trainingId = newTrainingId,
                     relativePath = relativePath,
                 )
+                syncLocalChanges?.onTrainingImportMetadataUpdated(localTrainingId = newTrainingId)
             }
             existingSignatures += signature
             imported++

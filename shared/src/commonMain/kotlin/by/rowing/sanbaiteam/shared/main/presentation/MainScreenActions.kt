@@ -14,6 +14,8 @@ internal interface MainScreenActions {
 
     fun navigateToSettings()
 
+    fun navigateToSync()
+
     fun onTrainingClick(trainingId: Long)
 
     fun openWeightDialog()
@@ -74,6 +76,7 @@ internal interface MainScreenActions {
             override fun navigateToCalculatorScreen() {}
             override fun navigateToAddTrainingScreen() {}
             override fun navigateToSettings() {}
+            override fun navigateToSync() {}
             override fun onTrainingClick(trainingId: Long) {}
             override fun openWeightDialog() {}
             override fun dismissWeightDialog() {}

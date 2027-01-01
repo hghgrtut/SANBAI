@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -16,6 +17,7 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -25,6 +27,10 @@ import by.rowing.sanbaiteam.settings.presentation.SettingsViewModel
 import by.rowing.sanbaiteam.settings.presentation.models.SettingsUiState
 import by.rowing.sanbaiteam.settings.presentation.models.WorkDisplaySettingItem
 import by.rowing.sanbaiteam.settings.resources.Res
+import by.rowing.sanbaiteam.settings.resources.settings_account_section
+import by.rowing.sanbaiteam.settings.resources.settings_account_section_hint
+import by.rowing.sanbaiteam.settings.resources.settings_account_sync_action
+import by.rowing.sanbaiteam.settings.resources.settings_account_sync_title
 import by.rowing.sanbaiteam.settings.resources.settings_theme_auto
 import by.rowing.sanbaiteam.settings.resources.settings_theme_dark
 import by.rowing.sanbaiteam.settings.resources.settings_theme_hint
@@ -100,6 +106,33 @@ private fun SettingsList(
         contentPadding = PaddingValues(all = Spacing.M),
         verticalArrangement = Arrangement.spacedBy(Spacing.S),
     ) {
+        item(key = "account_header") {
+            SettingsSectionHeader(
+                title = stringResource(Res.string.settings_account_section),
+                hint = stringResource(Res.string.settings_account_section_hint)
+            )
+        }
+        item(key = "account_sync") {
+            DataCard(
+                modifier = Modifier.fillMaxWidth(),
+                verticalSpacing = Spacing.XS,
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(Res.string.settings_account_sync_title),
+                        style = TypographyPalette.Body1Medium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = actions::onSyncClick) {
+                        Text(text = stringResource(Res.string.settings_account_sync_action))
+                    }
+                }
+            }
+        }
         item(key = "theme_header") {
             SettingsSectionHeader(
                 title = stringResource(Res.string.settings_theme_section),

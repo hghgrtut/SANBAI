@@ -20,6 +20,7 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             implementation(project(":core:annotation"))
+            implementation(project(":core:util"))
             implementation(compose.runtime)
             api(compose.components.resources)
             implementation(libs.room.runtime)

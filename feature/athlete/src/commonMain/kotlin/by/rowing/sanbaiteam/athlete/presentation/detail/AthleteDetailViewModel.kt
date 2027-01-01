@@ -366,12 +366,14 @@ internal class AthleteDetailViewModel(
             return
         }
         val recordsByType = loadRecordsByType(athleteRepository.getPersonalBests(athleteId))
+        val isReadOnly = athleteRepository.isAthleteReadOnly(athleteId)
         changeState {
             copy(
                 name = athlete.name,
                 dateOfBirth = TimeUtils.formatDateDigits(athlete.dateOfBirth),
                 speedCoachSerial = athlete.speedCoachSerial.orEmpty(),
                 isMale = athlete.isMale,
+                isReadOnly = isReadOnly,
                 recordsByType = recordsByType,
                 isLoading = false,
                 notFound = false,

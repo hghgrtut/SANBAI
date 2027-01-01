@@ -153,10 +153,10 @@ internal class BackupRepositoryTest {
     fun `import rejects old formats`() = runTest {
         val env = env()
 
-        assertFailsWith<IllegalStateException> {
+        assertFailsWith<IllegalArgumentException> {
             env.repository.import("""{"kind":"sanbai-athletes","formatVersion":1,"athletes":[]}""")
         }
-        assertFailsWith<IllegalStateException> {
+        assertFailsWith<IllegalArgumentException> {
             env.repository.import("""{"formatVersion":2,"athletes":[],"trainings":[]}""")
         }
     }

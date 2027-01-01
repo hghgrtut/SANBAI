@@ -12,19 +12,6 @@ import kotlinx.coroutines.withContext
 import java.sql.Connection
 import java.util.UUID
 
-internal data class AuthenticatedUser(
-    val id: String,
-    val username: String,
-    val inviteCode: String,
-)
-
-private data class StoredUser(
-    val id: String,
-    val username: String,
-    val passwordHash: String,
-    val inviteCode: String,
-)
-
 internal class AuthService(
     private val database: Database,
     private val passwordHasher: PasswordHasher,
@@ -82,11 +69,16 @@ internal class AuthService(
             throw invalidCredentials()
         }
 
-        val storedUser = database.read { connection -> findStoredUser(connection, normalizedUsername) }
+        val (storedUser, passwordHash) = database.read { connection ->
+            findStoredUser(
+                connection = connection,
+                username = normalizedUsername
+            )
+        } ?: (null to dummyPasswordHash)
         val verified = withContext(Dispatchers.Default) {
             passwordHasher.verify(
                 password = password,
-                passwordHash = storedUser?.passwordHash ?: dummyPasswordHash,
+                passwordHash = passwordHash,
             )
         }
         if (storedUser == null || !verified) {
@@ -172,7 +164,7 @@ internal class AuthService(
     private fun findStoredUser(
         connection: Connection,
         username: String,
-    ): StoredUser? = connection.prepareStatement(
+    ): (Pair<AuthenticatedUser, String>)? = connection.prepareStatement(
         """
         SELECT id, $USERNAME, password_hash, $INVITE_CODE
         FROM users
@@ -182,12 +174,11 @@ internal class AuthService(
         statement.setString(1, username)
         statement.executeQuery().use { result ->
             if (result.next()) {
-                StoredUser(
+                AuthenticatedUser(
                     id = result.getString("id"),
                     username = result.getString(USERNAME),
-                    passwordHash = result.getString("password_hash"),
                     inviteCode = result.getString(INVITE_CODE),
-                )
+                ) to result.getString("password_hash")
             } else {
                 null
             }

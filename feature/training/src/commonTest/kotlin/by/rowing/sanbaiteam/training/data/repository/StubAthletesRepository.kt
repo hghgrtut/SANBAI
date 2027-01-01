@@ -88,4 +88,6 @@ internal open class StubAthletesRepository(bests: List<AthletePersonalBestEntity
     ) {
         weights = weights.filter { it.athleteId != athleteId || it.dateMillis != dateMillis }
     }
+
+    override suspend fun isAthleteReadOnly(athleteId: Long): Boolean = false
 }

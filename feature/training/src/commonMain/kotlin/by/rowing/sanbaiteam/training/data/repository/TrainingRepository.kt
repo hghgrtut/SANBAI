@@ -2,6 +2,10 @@ package by.rowing.sanbaiteam.training.data.repository
 
 import by.rowing.sanbaiteam.athlete.data.entity.AthletePersonalBestEntity
 import by.rowing.sanbaiteam.athlete.data.repository.AthletesRepository
+import by.rowing.sanbaiteam.core.data.local.sync.CurrentAccountProvider
+import by.rowing.sanbaiteam.core.data.local.sync.ReadOnlyDataException
+import by.rowing.sanbaiteam.core.data.local.sync.SyncDao
+import by.rowing.sanbaiteam.core.data.local.sync.SyncLocalChanges
 import by.rowing.sanbaiteam.core.util.PersonalBestPercent
 import by.rowing.sanbaiteam.core.util.RowingTimeFormat
 import by.rowing.sanbaiteam.core.util.TimeUtils
@@ -31,13 +35,11 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
-import kotlin.text.get
-import kotlin.text.map
-import kotlin.text.orEmpty
 
 internal class TrainingRepository(
     private val dao: TrainingDao,
@@ -45,35 +47,51 @@ internal class TrainingRepository(
     private val importStorage: TrainingImportStorage,
     private val chartReader: TrainingChartReader,
     private val workDisplaySettingsRepository: WorkDisplaySettingsRepository,
+    private val syncDao: SyncDao? = null,
+    private val syncLocalChanges: SyncLocalChanges? = null,
+    private val currentAccount: CurrentAccountProvider = CurrentAccountProvider.None,
 ) {
 
     suspend fun saveTraining(
         dateMillis: Long,
         type: TrainingPieceType,
         pieces: List<TrainingAthletePieceEntity>,
-    ): Long = dao.saveTrainingWithPieces(
-        training = TrainingEntity(
-            dateMillis = dateMillis,
-            type = type,
-        ),
-        pieces = pieces
-    )
+    ): Long {
+        val athleteIds = pieces.map { it.athleteId }.distinct()
+        if (!areAthletesWritable(athleteIds)) {
+            throw ReadOnlyDataException("Cannot create training with read-only athlete")
+        }
+        val trainingId = dao.saveTrainingWithPieces(
+            training = TrainingEntity(
+                dateMillis = dateMillis,
+                type = type,
+            ),
+            pieces = pieces
+        )
+        syncLocalChanges?.onTrainingCreated(localTrainingId = trainingId)
+        return trainingId
+    }
 
     suspend fun updateTrainingImportMetadata(
         trainingId: Long,
         relativePath: String?,
     ) {
-        dao.updateImportMetadata(
-            trainingId = trainingId,
-            relativePath = relativePath,
-        )
+        if (isTrainingWritable(trainingId)) {
+            dao.updateImportMetadata(
+                trainingId = trainingId,
+                relativePath = relativePath,
+            )
+            syncLocalChanges?.onTrainingImportMetadataUpdated(localTrainingId = trainingId)
+        }
     }
 
     suspend fun deleteTrainings(trainingIds: List<Long>): Int = withContext(Dispatchers.Default) {
-        dao.getImportPathsByIds(trainingIds).forEach { relativePath ->
+        val writableIds = trainingIds.filter { id -> isTrainingWritable(id) }
+        dao.getImportPathsByIds(writableIds).forEach { relativePath ->
             runCatching { importStorage.deleteImportFile(relativePath) }
         }
-        dao.deleteTrainingsWithPieces(trainingIds)
+        syncLocalChanges?.onTrainingDeleted(localTrainingIds = writableIds)
+        dao.deleteTrainingsWithPieces(writableIds)
     }
 
     suspend fun countTrainingsForAthletes(athleteIds: List<Long>): Int = withContext(Dispatchers.Default) {
@@ -87,12 +105,23 @@ internal class TrainingRepository(
     fun observeTrainingsList(): Flow<List<ListTrainingStateItem>> = combine(
         dao.observeAllTrainingEntities(),
         workDisplaySettingsRepository.modes,
-    ) { trainings, modes -> trainings to modes }
+        syncDao?.observeAllTrainingMeta() ?: flowOf(emptyList()),
+        currentAccount.userIdFlow,
+    ) { trainings, modes, metas, userId ->
+        ListObservation(
+            trainings = trainings,
+            modes = modes,
+            ownerByTrainingId = metas.associate { it.localTrainingId to it.ownerAccountId },
+            userId = userId,
+        )
+    }
         .conflate()
-        .map { (trainings, modes) ->
+        .map { observation ->
             toListItems(
-                trainings = trainings,
-                modes = modes
+                trainings = observation.trainings,
+                modes = observation.modes,
+                ownerByTrainingId = observation.ownerByTrainingId,
+                userId = observation.userId,
             )
         }
         .distinctUntilChanged()
@@ -106,6 +135,9 @@ internal class TrainingRepository(
                     training.type == baseType && training.id != trainingId
                 },
                 modes = workDisplaySettingsRepository.modes.first(),
+                ownerByTrainingId =
+                    syncDao?.getAllTrainingMeta().orEmpty().associate { it.localTrainingId to it.ownerAccountId },
+                userId = currentAccount.currentUserId,
             )
         }
 
@@ -160,6 +192,7 @@ internal class TrainingRepository(
             trainingId = training.id,
             dateFormatted = TimeUtils.formatDate(training.dateMillis),
             typeResId = training.type.uiResId,
+            isReadOnly = !isTrainingWritable(training.id),
             athleteNames = baseAthleteIds.mapNotNull { nameMap[it] },
             pieces = buildDetailPieces(
                 paceDistanceMeters = training.type.paceDistanceMeters,
@@ -374,6 +407,8 @@ internal class TrainingRepository(
     private suspend fun toListItems(
         trainings: List<TrainingEntity>,
         modes: Map<TrainingPieceType, TrainingWorkDisplayMode>,
+        ownerByTrainingId: Map<Long, String?>,
+        userId: String?,
     ): List<ListTrainingStateItem> {
         if (trainings.isEmpty()) return emptyList()
         val piecesByTrainingId = dao.getPiecesForTrainings(trainings.map { it.id })
@@ -384,11 +419,13 @@ internal class TrainingRepository(
                 .distinct()
         )
         return trainings.mapNotNull { training ->
+            val ownerAccountId = ownerByTrainingId[training.id]
             toListItem(
                 training = training,
                 pieces = piecesByTrainingId[training.id].orEmpty(),
                 nameMap = nameMap,
                 modes = modes,
+                isReadOnly = ownerAccountId != null && ownerAccountId != userId,
             )
         }
     }
@@ -398,6 +435,7 @@ internal class TrainingRepository(
         pieces: List<TrainingAthletePieceEntity>,
         nameMap: Map<Long, String>,
         modes: Map<TrainingPieceType, TrainingWorkDisplayMode>,
+        isReadOnly: Boolean,
     ): ListTrainingStateItem? {
         if (pieces.isEmpty()) return null
 
@@ -415,6 +453,7 @@ internal class TrainingRepository(
             ),
             athletes = athleteNames,
             dateMillis = training.dateMillis,
+            isReadOnly = isReadOnly,
             athleteIds = athleteIds,
             pieces = pieces.map { piece ->
                 ListTrainingPieceItem(
@@ -468,6 +507,23 @@ internal class TrainingRepository(
             RowingTimeFormat.formatDurationMmSs(timeMillis = seconds * TimeUtils.MILLIS_PER_SECOND)
         }
     }
+
+    private suspend fun isTrainingWritable(trainingId: Long): Boolean {
+        val ownerAccountId = syncDao?.getTrainingMeta(trainingId)?.ownerAccountId ?: return true
+        return ownerAccountId == currentAccount.currentUserId
+    }
+
+    private suspend fun areAthletesWritable(athleteIds: List<Long>): Boolean = athleteIds.all { athleteId ->
+        val ownerAccountId = syncDao?.getAthleteMeta(athleteId)?.ownerAccountId ?: return@all true
+        ownerAccountId == currentAccount.currentUserId
+    }
+
+    private data class ListObservation(
+        val trainings: List<TrainingEntity>,
+        val modes: Map<TrainingPieceType, TrainingWorkDisplayMode>,
+        val ownerByTrainingId: Map<Long, String?>,
+        val userId: String?,
+    )
 
     private data class ComparedTrainingSource(
         val trainingId: Long,

@@ -12,7 +12,7 @@ internal class IosTrainingImportStorage : TrainingImportStorage {
         fileExtension: String,
         bytes: ByteArray
     ): String {
-        val safeExtension = fileExtension.trimStart('.').ifBlank { FIT_FILE_EXTENSION }
+        val safeExtension = safeTrainingFileExtension(raw = fileExtension)
         val fileName = "${trainingId}_${serial?.ifBlank { null } ?: "unknown"}_" +
                 "${IosTrainingFileManager.currentTimeMillis()}.$safeExtension"
         val relativePath = "${source.storageFolder}/$fileName"

@@ -15,6 +15,7 @@ import by.rowing.sanbaiteam.core.presentation.screen.base.ComposeBaseViewModel
 import by.rowing.sanbaiteam.core.util.TimeUtils
 import by.rowing.sanbaiteam.core.util.nowInMillis
 import by.rowing.sanbaiteam.settings.presentation.navigation.SettingsNavGraphProvider
+import by.rowing.sanbaiteam.syncfeature.presentation.navigation.SyncNavGraphProvider
 import by.rowing.sanbaiteam.shared.main.presentation.navigation.MainNavigation
 import by.rowing.sanbaiteam.shared.resources.Res
 import by.rowing.sanbaiteam.shared.resources.main_sync_date_order_invalid
@@ -97,6 +98,13 @@ internal class MainViewModel(
 
     override fun navigateToSettings() {
         SettingsNavGraphProvider.navigateToRoot(
+            composeNavigator = composeNavigator,
+            navOptions = getReturnToScreenNavOptions<MainNavigation.Root>()
+        )
+    }
+
+    override fun navigateToSync() {
+        SyncNavGraphProvider.navigateToSync(
             composeNavigator = composeNavigator,
             navOptions = getReturnToScreenNavOptions<MainNavigation.Root>()
         )

@@ -16,6 +16,7 @@
     <string name="main_empty_trainings_hint">Добавьте тренировку — она появится здесь</string>
     <string name="main_settings">Настройки</string>
     <string name="main_sync_title">Синхронизация</string>
+    <string name="main_account_sync">Синхронизация аккаунта</string>
     <string name="main_sync_export">Экспорт</string>
     <string name="main_sync_import">Импорт</string>
     <string name="main_sync_date_order_invalid">Дата начала позже даты окончания</string>
