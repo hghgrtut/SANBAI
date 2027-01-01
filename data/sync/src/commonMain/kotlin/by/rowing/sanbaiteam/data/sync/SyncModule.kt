@@ -5,13 +5,17 @@ import by.rowing.sanbaiteam.core.data.local.sync.CurrentAccountProvider
 import by.rowing.sanbaiteam.core.data.local.sync.SyncChangeNotifier
 import by.rowing.sanbaiteam.core.data.local.sync.SyncLocalChanges
 import by.rowing.sanbaiteam.training.data.trainingimport.TrainingImportStorage
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import org.koin.dsl.bind
 import org.koin.dsl.module
 
 internal class SyncSignalBus : SyncChangeNotifier {
 
-    val signals = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val signals = MutableSharedFlow<Unit>(
+        extraBufferCapacity = 1,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST,
+    )
 
     override fun onLocalDataChanged() {
         signals.tryEmit(Unit)

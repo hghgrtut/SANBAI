@@ -21,7 +21,10 @@ internal class IosTrainingImportStorage : TrainingImportStorage {
     }
 
     override fun readImportFile(relativePath: String): ByteArray? =
-        IosTrainingFileManager.readBytes(relativePath)
+        IosTrainingFileManager.readBytes(relativePath = relativePath)
+
+    override fun importFileSize(relativePath: String): Long? =
+        IosTrainingFileManager.fileSize(relativePath = relativePath)
 
     override fun deleteImportFile(relativePath: String) {
         IosTrainingFileManager.deleteFile(relativePath)

@@ -1,6 +1,7 @@
 package by.rowing.sanbaiteam.data.sync
 
 import by.rowing.sanbaiteam.core.data.local.sync.AthleteForApply
+import by.rowing.sanbaiteam.core.data.local.sync.OutboxCompletion
 import by.rowing.sanbaiteam.core.data.local.sync.PieceForApply
 import by.rowing.sanbaiteam.core.data.local.sync.SyncDao
 import by.rowing.sanbaiteam.core.data.local.sync.SyncLocalChanges
@@ -66,21 +67,31 @@ internal class SyncEngine(
                 id = entry.id,
                 version = entry.version,
             ) }
-            if (built.items.isEmpty()) continue
+            if (built.items.isEmpty()) {
+                continue
+            }
             val batch = PushBatchPlanner.plan(items = built.items)
             if (skippedKind == null) {
                 skippedKind = batch.skipped.firstOrNull()?.oversizedKind()
             }
-            if (batch.completions.isEmpty()) return skippedKind
+            if (batch.selected.isEmpty()) {
+                return skippedKind
+            }
+            val materialized = batch.selected.map { item -> materializePushItem(item = item) }
             retryRateLimit {
                 gateway.push(
                     token = session.token,
-                    request = batch.request,
+                    request = PushBatchPlanner.buildRequest(items = materialized),
                 )
             }
             syncDao.completePush(
-                entries = batch.completions,
-                files = batch.files,
+                entries = materialized.map { item ->
+                    OutboxCompletion(
+                        id = item.outboxId,
+                        version = item.outboxVersion,
+                    )
+                },
+                files = materialized.mapNotNull { item -> item.fileCompletion },
             )
         }
         throw SyncException(kind = SyncErrorKind.SERVER_ERROR)
@@ -168,22 +179,23 @@ internal class SyncEngine(
         val meta = syncDao.getTrainingMetaBySyncId(syncId = entry.entityKey) ?: return null
         if (meta.ownerAccountId != null && meta.ownerAccountId != ownerId) return null
         val training = syncDao.getTraining(localId = meta.localTrainingId) ?: return null
-        val dtoAndCompletion = buildTrainingDto(
+        val payload = buildTrainingPayload(
             meta = meta,
             training = training,
         )
         return PushItem(
             outboxId = entry.id,
             outboxVersion = entry.version,
-            training = dtoAndCompletion.dto,
-            fileCompletion = dtoAndCompletion.fileCompletion,
+            training = payload.dto,
+            fileCompletion = payload.fileCompletion,
+            pendingFile = payload.pendingFile,
         )
     }
 
-    private suspend fun buildTrainingDto(
+    private suspend fun buildTrainingPayload(
         meta: SyncTrainingMetaEntity,
         training: TrainingEntity,
-    ): TrainingDtoWithCompletion {
+    ): TrainingPushPayload {
         val pieces = syncDao.getPiecesForTraining(trainingId = training.id).mapNotNull { piece ->
             val athleteSyncId = syncDao.getAthleteMeta(localAthleteId = piece.athleteId)?.syncId
                 ?: return@mapNotNull null
@@ -203,16 +215,9 @@ internal class SyncEngine(
         }
         val path = training.sourceFileRelativePath
         val extension = normalizeTrainingFileExtension(path?.substringAfterLast('.', "")) ?: meta.sourceFileExtension
-        return if (meta.sourceFileDirty || (path != null && meta.sourceFileSha256 == null)) {
-            buildDirtyTrainingDto(
-                meta = meta,
-                training = training,
-                pieces = pieces,
-                path = path,
-                extension = extension,
-            )
-        } else {
-            TrainingDtoWithCompletion(
+        val shouldSendFile = meta.sourceFileDirty || (path != null && meta.sourceFileSha256 == null)
+        if (!shouldSendFile) {
+            return TrainingPushPayload(
                 dto = TrainingDto(
                     id = meta.syncId,
                     dateMillis = training.dateMillis,
@@ -224,25 +229,16 @@ internal class SyncEngine(
                 ),
             )
         }
-    }
-
-    private fun buildDirtyTrainingDto(
-        meta: SyncTrainingMetaEntity,
-        training: TrainingEntity,
-        pieces: List<PieceDto>,
-        path: String?,
-        extension: String?,
-    ): TrainingDtoWithCompletion {
-        val bytes = path?.let { importStorage.readImportFile(relativePath = it) }
-        if (bytes == null) {
-            val preservedExtension = meta.sourceFileExtension ?: extension
-            return TrainingDtoWithCompletion(
+        val fallbackExtension = meta.sourceFileExtension ?: extension
+        val fileSize = path?.let { relativePath -> importStorage.importFileSize(relativePath = relativePath) }
+        if (path == null || fileSize == null) {
+            return TrainingPushPayload(
                 dto = TrainingDto(
                     id = meta.syncId,
                     dateMillis = training.dateMillis,
                     type = training.type.name,
                     pieces = pieces,
-                    sourceFileExtension = preservedExtension,
+                    sourceFileExtension = fallbackExtension,
                     sourceFileSha256 = meta.sourceFileSha256,
                     sourceFileSizeBytes = meta.sourceFileSizeBytes,
                 ),
@@ -250,28 +246,67 @@ internal class SyncEngine(
                     syncId = meta.syncId,
                     sha256 = meta.sourceFileSha256,
                     sizeBytes = meta.sourceFileSizeBytes,
-                    extension = preservedExtension,
+                    extension = fallbackExtension,
                 ),
             )
         }
-        val sha256 = sha256Hex(bytes)
         val resolvedExtension = extension ?: FIT_FILE_EXTENSION
-        return TrainingDtoWithCompletion(
+        return TrainingPushPayload(
             dto = TrainingDto(
                 id = meta.syncId,
                 dateMillis = training.dateMillis,
                 type = training.type.name,
                 pieces = pieces,
                 sourceFileExtension = resolvedExtension,
-                sourceFileBase64 = encodeBase64(bytes),
-                sourceFileSha256 = sha256,
-                sourceFileSizeBytes = bytes.size.toLong(),
+                sourceFileSha256 = meta.sourceFileSha256,
+                sourceFileSizeBytes = fileSize,
             ),
-            fileCompletion = TrainingFileCompletion(
-                syncId = meta.syncId,
-                sha256 = sha256,
-                sizeBytes = bytes.size.toLong(),
+            pendingFile = PendingPushFile(
+                relativePath = path,
                 extension = resolvedExtension,
+                fallbackExtension = fallbackExtension,
+                fallbackSha256 = meta.sourceFileSha256,
+                fallbackSizeBytes = meta.sourceFileSizeBytes,
+                sizeBytes = fileSize,
+            ),
+        )
+    }
+
+    private fun materializePushItem(item: PushItem): PushItem {
+        val pending = item.pendingFile ?: return item
+        val training = item.training ?: return item
+        importStorage.readImportFile(relativePath = pending.relativePath)?.let { bytes ->
+            val sha256 = sha256Hex(input = bytes)
+            return item.copy(
+                training = training.copy(
+                    sourceFileExtension = pending.extension,
+                    sourceFileBase64 = encodeBase64(bytes = bytes),
+                    sourceFileSha256 = sha256,
+                    sourceFileSizeBytes = bytes.size.toLong(),
+                ),
+                pendingFile = null,
+                fileCompletion = TrainingFileCompletion(
+                    syncId = training.id,
+                    sha256 = sha256,
+                    sizeBytes = bytes.size.toLong(),
+                    extension = pending.extension,
+                ),
+            )
+        }
+        val preservedExtension = pending.fallbackExtension ?: pending.extension
+        return item.copy(
+            training = training.copy(
+                sourceFileExtension = preservedExtension,
+                sourceFileBase64 = null,
+                sourceFileSha256 = pending.fallbackSha256,
+                sourceFileSizeBytes = pending.fallbackSizeBytes,
+            ),
+            pendingFile = null,
+            fileCompletion = TrainingFileCompletion(
+                syncId = training.id,
+                sha256 = pending.fallbackSha256,
+                sizeBytes = pending.fallbackSizeBytes,
+                extension = preservedExtension,
             ),
         )
     }
@@ -362,16 +397,37 @@ internal class SyncEngine(
             val expectedSha = meta.sourceFileSha256 ?: continue
             val training = syncDao.getTraining(localId = meta.localTrainingId) ?: continue
             val existingPath = training.sourceFileRelativePath
-            val existingBytes = existingPath?.let { path -> importStorage.readImportFile(relativePath = path) }
-            if (existingBytes != null && sha256Hex(existingBytes) == expectedSha) continue
+            val isExistingValid = isExistingFileValid(
+                relativePath = existingPath ?: continue,
+                expectedSha = expectedSha,
+                expectedSize = meta.sourceFileSizeBytes,
+            )
+            if (isExistingValid) {
+                continue
+            }
             val downloaded = downloadFile(
                 session = session,
                 meta = meta,
                 existingPath = existingPath,
             )
-            if (!downloaded) allDownloaded = false
+            if (!downloaded) {
+                allDownloaded = false
+            }
         }
         return allDownloaded
+    }
+
+    private fun isExistingFileValid(
+        relativePath: String,
+        expectedSha: String,
+        expectedSize: Long?,
+    ): Boolean {
+        val fileSize = importStorage.importFileSize(relativePath = relativePath) ?: return false
+        if (expectedSize != null) {
+            return fileSize == expectedSize
+        }
+        val bytes = importStorage.readImportFile(relativePath = relativePath) ?: return false
+        return sha256Hex(input = bytes) == expectedSha
     }
 
     private suspend fun downloadFile(
@@ -446,8 +502,9 @@ internal class SyncEngine(
         val stale: List<SyncOutboxEntity>,
     )
 
-    private data class TrainingDtoWithCompletion(
+    private data class TrainingPushPayload(
         val dto: TrainingDto,
         val fileCompletion: TrainingFileCompletion? = null,
+        val pendingFile: PendingPushFile? = null,
     )
 }

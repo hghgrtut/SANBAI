@@ -62,7 +62,24 @@ class SyncLocalChanges(
         val meta = ensureAthleteMeta(localAthleteId)
         syncDao.enqueueOutbox(
             entityType = ENTITY_WEIGHT,
-            entityKey = weightKey(meta.syncId, dateMillis),
+            entityKey = weightKey(
+                athleteSyncId = meta.syncId,
+                dateMillis = dateMillis
+            ),
+            nowMillis = nowInMillis(),
+        )
+        notifier.onLocalDataChanged()
+    }
+
+    suspend fun onWeightsSaved(
+        localAthleteId: Long,
+        dateMillisList: List<Long>,
+    ) {
+        val meta = ensureAthleteMeta(localAthleteId)
+        syncDao.enqueueOutboxBatch(
+            entries = dateMillisList.map { dateMillis ->
+                ENTITY_WEIGHT to weightKey(meta.syncId, dateMillis)
+            },
             nowMillis = nowInMillis(),
         )
         notifier.onLocalDataChanged()

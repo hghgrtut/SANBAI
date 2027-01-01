@@ -29,10 +29,10 @@ internal class AthletesRepositoryImpl(
 
     override val allAthletes: Flow<List<AthleteItemModel>> = combine(
         dao.getAllAthletes(),
-        syncDao.observeAllAthleteMeta(),
+        syncDao.observeAthleteOwners(),
         currentAccount.userIdFlow,
-    ) { athleteEntities, metas, userId ->
-        val ownerByLocalId = metas.associate { it.localAthleteId to it.ownerAccountId }
+    ) { athleteEntities, owners, userId ->
+        val ownerByLocalId = owners.associate { owner -> owner.localId to owner.ownerAccountId }
         athleteEntities.map { athlete ->
             AthleteItemModel(
                 id = athlete.id,
@@ -55,7 +55,8 @@ internal class AthletesRepositoryImpl(
     }
 
     override suspend fun deleteAthletes(athleteIds: List<Long>) {
-        val writableIds = athleteIds.filter { id -> isAthleteWritable(id) }.ifEmpty { return }
+        val owners = syncDao.getAllAthleteOwners().associate { owner -> owner.localId to owner.ownerAccountId }
+        val writableIds = athleteIds.filter { id -> isOwnerWritable(owners[id]) }.ifEmpty { return }
         syncLocalChanges.onAthletesDeleted(localAthleteIds = writableIds)
         dao.deleteAthletes(athleteIds = writableIds)
     }
@@ -73,7 +74,11 @@ internal class AthletesRepositoryImpl(
         personalBestDao.getByAthlete(athleteId = athleteId)
 
     override suspend fun upsertPersonalBests(bests: List<AthletePersonalBestEntity>) {
-        personalBestDao.upsertAll(bests = bests.filter { best -> isAthleteWritable(best.athleteId) })
+        if (bests.isEmpty()) return
+        val owners = syncDao.getAllAthleteOwners().associate { owner -> owner.localId to owner.ownerAccountId }
+        personalBestDao.upsertAll(
+            bests = bests.filter { best -> isOwnerWritable(owners[best.athleteId]) }
+        )
     }
 
     override suspend fun replacePersonalBests(
@@ -119,12 +124,16 @@ internal class AthletesRepositoryImpl(
         weightDao.getByAthlete(athleteId = athleteId)
 
     override suspend fun upsertWeights(weights: List<AthleteWeightEntity>) {
-        val writableWeights = weights.filter { weight -> isAthleteWritable(weight.athleteId) }
+        if (weights.isEmpty()) {
+            return
+        }
+        val owners = syncDao.getAllAthleteOwners().associate { owner -> owner.localId to owner.ownerAccountId }
+        val writableWeights = weights.filter { weight -> isOwnerWritable(owners[weight.athleteId]) }
         weightDao.upsertAll(weights = writableWeights)
-        writableWeights.forEach { weight ->
-            syncLocalChanges.onWeightSaved(
-                localAthleteId = weight.athleteId,
-                dateMillis = weight.dateMillis,
+        writableWeights.groupBy { weight -> weight.athleteId }.forEach { (athleteId, athleteWeights) ->
+            syncLocalChanges.onWeightsSaved(
+                localAthleteId = athleteId,
+                dateMillisList = athleteWeights.map { weight -> weight.dateMillis },
             )
         }
     }
@@ -134,7 +143,9 @@ internal class AthletesRepositoryImpl(
         dateMillis: Long,
         weightTenths: Int,
     ) {
-        if (!isAthleteWritable(athleteId)) return
+        if (!isAthleteWritable(athleteId)) {
+            return
+        }
         val normalizedDateMillis = TimeUtils.noonOfDay(timeInMillis = dateMillis)
         weightDao.upsert(
             weight = AthleteWeightEntity(
@@ -167,8 +178,9 @@ internal class AthletesRepositoryImpl(
 
     override suspend fun isAthleteReadOnly(athleteId: Long): Boolean = !isAthleteWritable(athleteId)
 
-    private suspend fun isAthleteWritable(athleteId: Long): Boolean {
-        val ownerAccountId = syncDao.getAthleteMeta(localAthleteId = athleteId)?.ownerAccountId ?: return true
-        return ownerAccountId == currentAccount.currentUserId
-    }
+    private suspend fun isAthleteWritable(athleteId: Long): Boolean =
+        isOwnerWritable(ownerAccountId = syncDao.getAthleteMeta(localAthleteId = athleteId)?.ownerAccountId)
+
+    private fun isOwnerWritable(ownerAccountId: String?): Boolean =
+        ownerAccountId == null || ownerAccountId == currentAccount.currentUserId
 }
