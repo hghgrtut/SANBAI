@@ -8,36 +8,89 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.sql.Connection
 import java.sql.DriverManager
+import java.util.ArrayDeque
 
-internal class Database private constructor(private val connection: Connection) {
+internal class Database private constructor(private val databaseFile: Path) {
 
-    private val mutex = Mutex()
+    private val writeMutex = Mutex()
+    private val writeConnection = openConnection(
+        updateSynchronousToNormal = true,
+    )
+    private val readPoolLock = Any()
+    private val idleReadConnections = ArrayDeque<Connection>()
+    private val allReadConnections = mutableListOf<Connection>()
+
+    init {
+        SchemaMigrator.migrate(writeConnection)
+    }
 
     suspend fun <T> read(block: (Connection) -> T): T = withContext(Dispatchers.IO) {
-        mutex.withLock { block(connection) }
+        val connection = acquireReadConnection()
+        try {
+            block(connection)
+        } finally {
+            releaseReadConnection(connection)
+        }
     }
 
     suspend fun <T> transaction(block: (Connection) -> T): T = withContext(Dispatchers.IO) {
-        mutex.withLock {
-            val previousAutoCommit = connection.autoCommit
-            connection.autoCommit = false
+        writeMutex.withLock {
+            val previousAutoCommit = writeConnection.autoCommit
+            writeConnection.autoCommit = false
             try {
-                val result = block(connection)
-                connection.commit()
+                val result = block(writeConnection)
+                writeConnection.commit()
                 result
             } catch (error: Throwable) {
-                runCatching { connection.rollback() }
+                runCatching { writeConnection.rollback() }
                 throw error
             } finally {
-                connection.autoCommit = previousAutoCommit
+                writeConnection.autoCommit = previousAutoCommit
             }
         }
     }
 
     fun close() {
-        if (!connection.isClosed) {
-            connection.close()
+        val readConnections = synchronized(readPoolLock) {
+            val connections = allReadConnections.toList()
+            idleReadConnections.clear()
+            allReadConnections.clear()
+            connections
         }
+        readConnections.forEach { connection -> runCatching { connection.close() } }
+        if (!writeConnection.isClosed) {
+            writeConnection.close()
+        }
+    }
+
+    private fun acquireReadConnection(): Connection = synchronized(readPoolLock) {
+        if (idleReadConnections.isNotEmpty()) {
+            return idleReadConnections.removeLast()
+        }
+        val connection = openConnection(updateSynchronousToNormal = false)
+        allReadConnections += connection
+        connection
+    }
+
+    private fun releaseReadConnection(connection: Connection) {
+        synchronized(readPoolLock) {
+            if (!connection.isClosed) {
+            idleReadConnections.addLast(connection)
+                }
+        }
+    }
+
+    private fun openConnection(updateSynchronousToNormal: Boolean): Connection {
+        val connection = DriverManager.getConnection(SQLITE_PREFIX + databaseFile.toAbsolutePath())
+        connection.createStatement().use { statement ->
+            statement.execute("PRAGMA foreign_keys = ON")
+            statement.execute("PRAGMA busy_timeout = $BUSY_TIMEOUT_MILLIS")
+            if (updateSynchronousToNormal) {
+                statement.execute("PRAGMA journal_mode = WAL")
+                statement.execute("PRAGMA synchronous = NORMAL")
+            }
+        }
+        return connection
     }
 
     companion object {
@@ -47,15 +100,7 @@ internal class Database private constructor(private val connection: Connection) 
 
         fun open(databaseFile: Path): Database {
             databaseFile.toAbsolutePath().parent?.let { parent -> Files.createDirectories(parent) }
-            val connection = DriverManager.getConnection(SQLITE_PREFIX + databaseFile.toAbsolutePath())
-            connection.createStatement().use { statement ->
-                statement.execute("PRAGMA foreign_keys = ON")
-                statement.execute("PRAGMA journal_mode = WAL")
-                statement.execute("PRAGMA synchronous = FULL")
-                statement.execute("PRAGMA busy_timeout = $BUSY_TIMEOUT_MILLIS")
-            }
-            SchemaMigrator.migrate(connection)
-            return Database(connection)
+            return Database(databaseFile = databaseFile.toAbsolutePath())
         }
     }
 }

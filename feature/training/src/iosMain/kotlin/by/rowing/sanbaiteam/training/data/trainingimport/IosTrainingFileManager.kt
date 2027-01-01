@@ -8,6 +8,8 @@ import platform.Foundation.NSData
 import platform.Foundation.NSDate
 import platform.Foundation.NSDocumentDirectory
 import platform.Foundation.NSFileManager
+import platform.Foundation.NSFileSize
+import platform.Foundation.NSNumber
 import platform.Foundation.NSURL
 import platform.Foundation.NSUserDomainMask
 import platform.Foundation.create
@@ -39,6 +41,14 @@ internal object IosTrainingFileManager {
 
     fun readBytes(relativePath: String): ByteArray? =
         NSData.dataWithContentsOfURL(url = NSURL.fileURLWithPath(path = resolvePath(relativePath)))?.toByteArray()
+
+    fun fileSize(relativePath: String): Long? {
+        val attributes = NSFileManager.defaultManager.attributesOfItemAtPath(
+            path = resolvePath(relativePath),
+            error = null
+        ) ?: return null
+        return (attributes[NSFileSize] as? NSNumber)?.longLongValue
+    }
 
     fun deleteFile(relativePath: String) {
         NSFileManager.defaultManager.removeItemAtPath(

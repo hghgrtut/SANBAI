@@ -86,7 +86,7 @@ internal class TrainingRepository(
     }
 
     suspend fun deleteTrainings(trainingIds: List<Long>): Int = withContext(Dispatchers.Default) {
-        val writableIds = trainingIds.filter { id -> isTrainingWritable(id) }
+        val writableIds = filterWritableTrainingIds(trainingIds).ifEmpty { return@withContext 0 }
         dao.getImportPathsByIds(writableIds).forEach { relativePath ->
             runCatching { importStorage.deleteImportFile(relativePath) }
         }
@@ -105,13 +105,13 @@ internal class TrainingRepository(
     fun observeTrainingsList(): Flow<List<ListTrainingStateItem>> = combine(
         dao.observeAllTrainingEntities(),
         workDisplaySettingsRepository.modes,
-        syncDao?.observeAllTrainingMeta() ?: flowOf(emptyList()),
+        syncDao?.observeTrainingOwners() ?: flowOf(emptyList()),
         currentAccount.userIdFlow,
-    ) { trainings, modes, metas, userId ->
+    ) { trainings, modes, owners, userId ->
         ListObservation(
             trainings = trainings,
             modes = modes,
-            ownerByTrainingId = metas.associate { it.localTrainingId to it.ownerAccountId },
+            ownerByTrainingId = owners.associate { owner -> owner.localId to owner.ownerAccountId },
             userId = userId,
         )
     }
@@ -135,8 +135,9 @@ internal class TrainingRepository(
                     training.type == baseType && training.id != trainingId
                 },
                 modes = workDisplaySettingsRepository.modes.first(),
-                ownerByTrainingId =
-                    syncDao?.getAllTrainingMeta().orEmpty().associate { it.localTrainingId to it.ownerAccountId },
+                ownerByTrainingId = syncDao?.getAllTrainingOwners().orEmpty().associate { owner ->
+                    owner.localId to owner.ownerAccountId
+                },
                 userId = currentAccount.currentUserId,
             )
         }
@@ -513,10 +514,23 @@ internal class TrainingRepository(
         return ownerAccountId == currentAccount.currentUserId
     }
 
-    private suspend fun areAthletesWritable(athleteIds: List<Long>): Boolean = athleteIds.all { athleteId ->
-        val ownerAccountId = syncDao?.getAthleteMeta(athleteId)?.ownerAccountId ?: return@all true
-        ownerAccountId == currentAccount.currentUserId
+    private suspend fun filterWritableTrainingIds(trainingIds: List<Long>): List<Long> {
+        val owners = syncDao?.getAllTrainingOwners()?.associate { owner -> owner.localId to owner.ownerAccountId }
+            ?: return trainingIds
+        return trainingIds.filter { id -> isOwnerWritable(owners[id]) }
     }
+
+    private suspend fun areAthletesWritable(athleteIds: List<Long>): Boolean {
+        if (athleteIds.isEmpty()) {
+            return true
+        }
+        val owners = syncDao?.getAllAthleteOwners()?.associate { owner -> owner.localId to owner.ownerAccountId }
+            ?: return true
+        return athleteIds.all { athleteId -> isOwnerWritable(owners[athleteId]) }
+    }
+
+    private fun isOwnerWritable(ownerAccountId: String?): Boolean =
+        ownerAccountId == null || ownerAccountId == currentAccount.currentUserId
 
     private data class ListObservation(
         val trainings: List<TrainingEntity>,

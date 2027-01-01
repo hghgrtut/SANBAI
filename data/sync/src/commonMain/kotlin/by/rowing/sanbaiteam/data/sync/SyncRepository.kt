@@ -22,6 +22,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlin.time.Duration.Companion.milliseconds
 
 @AllowDetektPublic
 data class SyncState(
@@ -54,9 +56,10 @@ class SyncRepository internal constructor(
     init {
         scope.launch {
             signalBus.signals.collectLatest {
+                delay(SIGNAL_DEBOUNCE_MILLIS.milliseconds)
                 refreshStatus()
                 if (sessionStore.session.value != null) {
-                    delay(AUTO_SYNC_DEBOUNCE_MILLIS)
+                    delay(AUTO_SYNC_DEBOUNCE_MILLIS.milliseconds)
                     syncQuietly()
                 }
             }
@@ -66,8 +69,7 @@ class SyncRepository internal constructor(
 
     suspend fun refreshStatus() {
         val session = sessionStore.session.value
-        val pending = syncDao.countOutbox()
-        val unowned = syncDao.countUnownedAthletes() + syncDao.countUnownedTrainings()
+        val counts = syncDao.getSyncCounts()
         val lastSyncMillis = if (session != null) {
             syncDao.getState(key = SyncEngine.lastSyncKey(
                 serverUrl = session.serverUrl,
@@ -83,8 +85,8 @@ class SyncRepository internal constructor(
                 isLoggedIn = session != null,
                 username = session?.username.orEmpty(),
                 inviteCode = session?.inviteCode.orEmpty(),
-                pendingChanges = pending,
-                unownedLocalCount = unowned,
+                pendingChanges = counts.pendingChanges,
+                unownedLocalCount = counts.unownedAthletes + counts.unownedTrainings,
                 lastSyncMillis = lastSyncMillis,
             )
         }
@@ -144,20 +146,22 @@ class SyncRepository internal constructor(
     suspend fun logout() {
         // Ждём завершения текущей синхронизации, чтобы она не дописала данные старого аккаунта после очистки.
         syncMutex.withLock {
-            val session = sessionStore.session.value
-            if (session != null) {
-                try {
-                    gateway.logout(token = session.token)
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (_: Throwable) {
-                    // Выход локальный: даже если сервер недоступен, сессию и данные очищаем.
+            withContext(Dispatchers.Default) {
+                val session = sessionStore.session.value
+                if (session != null) {
+                    try {
+                        gateway.logout(token = session.token)
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (_: Throwable) {
+                        // Выход локальный: даже если сервер недоступен, сессию и данные очищаем.
+                    }
                 }
+                sessionStore.clearSession()
+                clearLocalData()
+                _state.update { current -> current.copy(lastError = null) }
+                refreshStatus()
             }
-            sessionStore.clearSession()
-            clearLocalData()
-            _state.update { current -> current.copy(lastError = null) }
-            refreshStatus()
         }
     }
 
@@ -178,53 +182,55 @@ class SyncRepository internal constructor(
         if (!syncMutex.tryLock()) return null
         var syncingStarted = false
         try {
-            refreshStatus()
-            val session = sessionStore.session.value
-            if (session == null) {
-                _state.update { current -> current.copy(lastError = SyncErrorKind.SESSION_MISSING) }
-                return SyncErrorKind.SESSION_MISSING
-            }
-            val unowned = syncDao.countUnownedAthletes() + syncDao.countUnownedTrainings()
-            if (unowned > 0) {
+            return withContext(Dispatchers.Default) {
+                refreshStatus()
+                val session = sessionStore.session.value
+                if (session == null) {
+                    _state.update { current -> current.copy(lastError = SyncErrorKind.SESSION_MISSING) }
+                    return@withContext SyncErrorKind.SESSION_MISSING
+                }
+                val unowned = _state.value.unownedLocalCount
+                if (unowned > 0) {
+                    _state.update { current ->
+                        current.copy(
+                            unownedLocalCount = unowned,
+                            lastError = SyncErrorKind.LOCAL_DATA_UNCLAIMED,
+                        )
+                    }
+                    return@withContext SyncErrorKind.LOCAL_DATA_UNCLAIMED
+                }
+                syncingStarted = true
                 _state.update { current ->
                     current.copy(
-                        unownedLocalCount = unowned,
-                        lastError = SyncErrorKind.LOCAL_DATA_UNCLAIMED,
+                        isSyncing = true,
+                        lastError = null,
                     )
                 }
-                return SyncErrorKind.LOCAL_DATA_UNCLAIMED
-            }
-            syncingStarted = true
-            _state.update { current ->
-                current.copy(
-                    isSyncing = true,
-                    lastError = null,
-                )
-            }
-            val result = try {
-                val syncError = engine.sync()
-                syncDao.putState(
-                    state = SyncStateEntity(
-                        key = SyncEngine.lastSyncKey(
-                            serverUrl = session.serverUrl,
-                            userId = session.userId,
-                        ),
-                        value = nowInMillis().toString(),
+                val result = try {
+                    val syncError = engine.sync()
+                    syncDao.putState(
+                        state = SyncStateEntity(
+                            key = SyncEngine.lastSyncKey(
+                                serverUrl = session.serverUrl,
+                                userId = session.userId,
+                            ),
+                            value = nowInMillis().toString(),
+                        )
                     )
-                )
-                syncError
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: SyncException) {
-                error.kind
-            } catch (_: Throwable) {
-                SyncErrorKind.UNKNOWN
+                    syncError
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: SyncException) {
+                    error.kind
+                } catch (_: Throwable) {
+                    SyncErrorKind.UNKNOWN
+                }
+                _state.update { current ->
+                    current.copy(lastError = result)
+                }
+                refreshStatus()
+                result
             }
-            _state.update { current ->
-                current.copy(lastError = result)
-            }
-            refreshStatus()
-            return result
         } finally {
             if (syncingStarted) {
                 _state.update { current -> current.copy(isSyncing = false) }
@@ -247,7 +253,7 @@ class SyncRepository internal constructor(
         }
     }
 
-    private suspend fun saveAuthResponse(
+    private fun saveAuthResponse(
         token: String,
         me: MeDto,
     ) {
@@ -267,6 +273,7 @@ class SyncRepository internal constructor(
 
     companion object {
 
+        private const val SIGNAL_DEBOUNCE_MILLIS = 150L
         private const val AUTO_SYNC_DEBOUNCE_MILLIS = 1_500L
     }
 }

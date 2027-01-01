@@ -44,36 +44,40 @@ internal class SyncService(
     suspend fun push(
         user: AuthenticatedUser,
         request: SyncPushRequest,
-    ): SyncPushResponse = database.transaction { connection ->
-        if (request.athletes.isEmpty() && request.weights.isEmpty() && request.trainings.isEmpty()) {
-            return@transaction SyncPushResponse(revision = RevisionStore.current(connection))
+    ): SyncPushResponse {
+        val preparedFiles = request.trainings.map { training -> prepareFile(training = training) }
+        return database.transaction { connection ->
+            if (request.athletes.isEmpty() && request.weights.isEmpty() && request.trainings.isEmpty()) {
+                return@transaction SyncPushResponse(revision = RevisionStore.current(connection))
+            }
+            val revision = RevisionStore.next(connection)
+            request.athletes.forEach { athlete ->
+                upsertAthlete(
+                    connection = connection,
+                    ownerId = user.id,
+                    revision = revision,
+                    athlete = athlete,
+                )
+            }
+            request.weights.forEach { weight ->
+                upsertWeight(
+                    connection = connection,
+                    ownerId = user.id,
+                    revision = revision,
+                    weight = weight,
+                )
+            }
+            request.trainings.forEachIndexed { index, training ->
+                upsertTraining(
+                    connection = connection,
+                    ownerId = user.id,
+                    revision = revision,
+                    training = training,
+                    newFile = preparedFiles[index],
+                )
+            }
+            SyncPushResponse(revision = revision)
         }
-        val revision = RevisionStore.next(connection)
-        request.athletes.forEach { athlete ->
-            upsertAthlete(
-                connection = connection,
-                ownerId = user.id,
-                revision = revision,
-                athlete = athlete,
-            )
-        }
-        request.weights.forEach { weight ->
-            upsertWeight(
-                connection = connection,
-                ownerId = user.id,
-                revision = revision,
-                weight = weight,
-            )
-        }
-        request.trainings.forEach { training ->
-            upsertTraining(
-                connection = connection,
-                ownerId = user.id,
-                revision = revision,
-                training = training,
-            )
-        }
-        SyncPushResponse(revision = revision)
     }
 
     suspend fun pull(
@@ -82,23 +86,33 @@ internal class SyncService(
     ): SyncPullResponse =
         database.read { connection ->
             val cursor = since.coerceAtLeast(0L)
+            val currentRevision = RevisionStore.current(connection)
+            val upperBound = resolvePullUpperBound(
+                connection = connection,
+                userId = user.id,
+                since = cursor,
+                currentRevision = currentRevision,
+            )
             val athletes = queryAthletes(
                 connection = connection,
                 userId = user.id,
-                since = cursor
+                since = cursor,
+                upToRevision = upperBound,
             )
             val weights = queryWeights(
                 connection = connection,
                 userId = user.id,
-                since = cursor
+                since = cursor,
+                upToRevision = upperBound,
             )
             val trainings = queryTrainings(
                 connection = connection,
                 userId = user.id,
-                since = cursor
+                since = cursor,
+                upToRevision = upperBound,
             )
             SyncPullResponse(
-                revision = RevisionStore.current(connection),
+                revision = upperBound,
                 athletes = athletes,
                 weights = weights,
                 trainings = trainings,
@@ -227,6 +241,7 @@ internal class SyncService(
         ownerId: String,
         revision: Long,
         training: TrainingDto,
+        newFile: StoredFile?,
     ) {
         val trainingId = normalizeUuid(training.id, "training.id")
         if (SyncTrainingType.entries.none { it.name == training.type }) {
@@ -248,14 +263,6 @@ internal class SyncService(
             piece.copy(athleteId = pieceAthleteId)
         }
 
-        val newFile = training.sourceFileBase64?.let { base64 ->
-            val extension = training.sourceFileExtension
-                ?: throw invalidRequest("Field 'sourceFileExtension' is required when 'sourceFileBase64' is provided")
-            decodeAndStoreFile(
-                extension = normalizeExtension(raw = extension),
-                base64 = base64,
-            )
-        }
         val fileExtension = newFile?.extension ?: existing?.fileExtension
         val fileSha256 = newFile?.sha256 ?: existing?.fileSha256
         val fileSizeBytes = newFile?.sizeBytes ?: existing?.fileSizeBytes
@@ -306,6 +313,16 @@ internal class SyncService(
             statement.executeUpdate()
         }
         pieces.forEach { piece -> insertPiece(connection, trainingId, piece) }
+    }
+
+    private fun prepareFile(training: TrainingDto): StoredFile? {
+        val base64 = training.sourceFileBase64 ?: return null
+        val extension = training.sourceFileExtension
+            ?: throw invalidRequest("Field 'sourceFileExtension' is required when 'sourceFileBase64' is provided")
+        return decodeAndStoreFile(
+            extension = normalizeExtension(raw = extension),
+            base64 = base64,
+        )
     }
 
     private fun decodeAndStoreFile(
@@ -396,17 +413,86 @@ internal class SyncService(
         }
     }
 
+    private fun resolvePullUpperBound(
+        connection: Connection,
+        userId: String,
+        since: Long,
+        currentRevision: Long,
+    ): Long {
+        if (currentRevision <= since) {
+            return currentRevision
+        }
+        var accumulatedRows = 0
+        var lastIncludedRevision = since
+        connection.prepareStatement(
+            """
+            SELECT server_revision, COUNT(*) AS row_count
+            FROM (
+                SELECT server_revision
+                FROM athletes
+                WHERE server_revision > ? AND server_revision <= ?
+                  AND (
+                      $OWNER_ID = ? OR $OWNER_ID IN (SELECT athlete_user_id FROM access_links WHERE trainer_user_id = ?)
+                  )
+                UNION ALL
+                SELECT aw.server_revision
+                FROM athlete_weights aw
+                JOIN athletes a ON a.id = aw.$ATHLETE_ID
+                WHERE aw.server_revision > ? AND aw.server_revision <= ?
+                  AND (
+                      a.$OWNER_ID = ? OR a.$OWNER_ID IN (SELECT athlete_user_id FROM access_links WHERE trainer_user_id = ?)
+                  )
+                UNION ALL
+                SELECT server_revision
+                FROM trainings
+                WHERE server_revision > ? AND server_revision <= ?
+                  AND (
+                      $OWNER_ID = ? OR $OWNER_ID IN (SELECT athlete_user_id FROM access_links WHERE trainer_user_id = ?)
+                  )
+            )
+            GROUP BY server_revision
+            ORDER BY server_revision
+            """.trimIndent()
+        ).use { statement ->
+            var parameterIndex = 1
+            repeat(3) {
+                statement.setLong(parameterIndex++, since)
+                statement.setLong(parameterIndex++, currentRevision)
+                statement.setString(parameterIndex++, userId)
+                statement.setString(parameterIndex++, userId)
+            }
+            statement.executeQuery().use { result ->
+                while (result.next()) {
+                    val revision = result.getLong("server_revision")
+                    val rowCount = result.getInt("row_count")
+                    if (accumulatedRows > 0 && accumulatedRows + rowCount > MAX_PULL_ROWS) {
+                        // Все строки одной ревизии отдаются целиком, поэтому страница
+                        // заканчивается на предыдущей ревизии.
+                        return lastIncludedRevision
+                    }
+                    accumulatedRows += rowCount
+                    lastIncludedRevision = revision
+                    if (accumulatedRows >= MAX_PULL_ROWS) {
+                        return revision
+                    }
+                }
+            }
+        }
+        return currentRevision
+    }
+
     private fun queryAthletes(
         connection: Connection,
         userId: String,
         since: Long,
+        upToRevision: Long,
     ): List<AthleteDto> {
         val athletes = mutableListOf<AthleteDto>()
         connection.prepareStatement(
             """
             SELECT id, $OWNER_ID, name, date_of_birth_millis, is_male, speed_coach_serial
             FROM athletes
-            WHERE server_revision > ?
+            WHERE server_revision > ? AND server_revision <= ?
               AND (
                   $OWNER_ID = ? OR $OWNER_ID IN (SELECT athlete_user_id FROM access_links WHERE trainer_user_id = ?)
               )
@@ -414,8 +500,9 @@ internal class SyncService(
             """.trimIndent()
         ).use { statement ->
             statement.setLong(1, since)
-            statement.setString(2, userId)
+            statement.setLong(2, upToRevision)
             statement.setString(3, userId)
+            statement.setString(4, userId)
             statement.executeQuery().use { result ->
                 while (result.next()) {
                     athletes += AthleteDto(
@@ -436,6 +523,7 @@ internal class SyncService(
         connection: Connection,
         userId: String,
         since: Long,
+        upToRevision: Long,
     ): List<WeightDto> {
         val weights = mutableListOf<WeightDto>()
         connection.prepareStatement(
@@ -443,7 +531,7 @@ internal class SyncService(
             SELECT aw.$ATHLETE_ID, a.$OWNER_ID, aw.$DATE_MILLIS, aw.weight_tenths
             FROM athlete_weights aw
             JOIN athletes a ON a.id = aw.$ATHLETE_ID
-            WHERE aw.server_revision > ?
+            WHERE aw.server_revision > ? AND aw.server_revision <= ?
               AND (
                   a.$OWNER_ID = ?
                   OR a.$OWNER_ID IN (SELECT athlete_user_id FROM access_links WHERE trainer_user_id = ?)
@@ -452,8 +540,9 @@ internal class SyncService(
             """.trimIndent()
         ).use { statement ->
             statement.setLong(1, since)
-            statement.setString(2, userId)
+            statement.setLong(2, upToRevision)
             statement.setString(3, userId)
+            statement.setString(4, userId)
             statement.executeQuery().use { result ->
                 while (result.next()) {
                     weights += WeightDto(
@@ -472,13 +561,14 @@ internal class SyncService(
         connection: Connection,
         userId: String,
         since: Long,
+        upToRevision: Long,
     ): List<TrainingDto> {
         val trainings = mutableListOf<TrainingDto>()
         connection.prepareStatement(
             """
             SELECT id, $OWNER_ID, $DATE_MILLIS, type, $SOURCE_FILE_EXTENSION, $SOURCE_FILE_SHA256, $SOURCE_FILE_SIZE_BYTES
             FROM trainings
-            WHERE server_revision > ?
+            WHERE server_revision > ? AND server_revision <= ?
               AND (
                   $OWNER_ID = ? OR $OWNER_ID IN (SELECT athlete_user_id FROM access_links WHERE trainer_user_id = ?)
               )
@@ -486,8 +576,9 @@ internal class SyncService(
             """.trimIndent()
         ).use { statement ->
             statement.setLong(1, since)
-            statement.setString(2, userId)
+            statement.setLong(2, upToRevision)
             statement.setString(3, userId)
+            statement.setString(4, userId)
             statement.executeQuery().use { result ->
                 while (result.next()) {
                     trainings += TrainingDto(
@@ -503,51 +594,60 @@ internal class SyncService(
                 }
             }
         }
+        val piecesByTraining = queryPieces(
+            connection = connection,
+            trainingIds = trainings.map { training -> training.id },
+        )
         return trainings.map { training ->
-            training.copy(
-                pieces = queryPieces(
-                    connection = connection,
-                    trainingId = training.id
-                )
-            )
+            training.copy(pieces = piecesByTraining[training.id].orEmpty())
         }
     }
 
     private fun queryPieces(
         connection: Connection,
-        trainingId: String,
-    ): List<PieceDto> {
-        val pieces = mutableListOf<PieceDto>()
-        connection.prepareStatement(
-            """
-            SELECT $ATHLETE_ID, order_index, distance_meters, time_millis, stroke_rate,
-                   average_heart_rate, max_heart_rate, recovery_heart_rate, lactate,
-                   source_file_index, source_interval_index
-            FROM training_pieces
-            WHERE training_id = ?
-            ORDER BY order_index
-            """.trimIndent()
-        ).use { statement ->
-            statement.setString(1, trainingId)
-            statement.executeQuery().use { result ->
-                while (result.next()) {
-                    pieces += PieceDto(
-                        athleteId = result.getString(ATHLETE_ID),
-                        order = result.getInt("order_index"),
-                        distanceMeters = result.getInt("distance_meters"),
-                        timeMillis = result.getLong("time_millis"),
-                        strokeRate = result.getDouble("stroke_rate"),
-                        averageHeartRate = result.getNullableInt("average_heart_rate"),
-                        maxHeartRate = result.getNullableInt("max_heart_rate"),
-                        recoveryHeartRate = result.getNullableInt("recovery_heart_rate"),
-                        lactate = result.getNullableDouble("lactate"),
-                        sourceFileIndex = result.getNullableInt("source_file_index"),
-                        sourceIntervalIndex = result.getNullableInt("source_interval_index"),
-                    )
+        trainingIds: List<String>,
+    ): Map<String, List<PieceDto>> {
+        val piecesByTraining = HashMap<String, MutableList<PieceDto>>()
+        trainingIds.chunked(SQLITE_IN_CHUNK).forEach { chunk ->
+            val placeholders = chunk.joinToString(separator = ",") { "?" }
+            connection.prepareStatement(
+                """
+                SELECT training_id, $ATHLETE_ID, order_index, distance_meters, time_millis, stroke_rate,
+                       average_heart_rate, max_heart_rate, recovery_heart_rate, lactate,
+                       source_file_index, source_interval_index
+                FROM training_pieces
+                WHERE training_id IN ($placeholders)
+                ORDER BY training_id, order_index
+                """.trimIndent()
+            ).use { statement ->
+                chunk.forEachIndexed { index, trainingId ->
+                    statement.setString(index + 1, trainingId)
+                }
+                statement.executeQuery().use { result ->
+                    while (result.next()) {
+                        val trainingId = result.getString("training_id")
+                        piecesByTraining
+                            .getOrPut(trainingId) { mutableListOf() }
+                            .add(
+                                PieceDto(
+                                    athleteId = result.getString(ATHLETE_ID),
+                                    order = result.getInt("order_index"),
+                                    distanceMeters = result.getInt("distance_meters"),
+                                    timeMillis = result.getLong("time_millis"),
+                                    strokeRate = result.getDouble("stroke_rate"),
+                                    averageHeartRate = result.getNullableInt("average_heart_rate"),
+                                    maxHeartRate = result.getNullableInt("max_heart_rate"),
+                                    recoveryHeartRate = result.getNullableInt("recovery_heart_rate"),
+                                    lactate = result.getNullableDouble("lactate"),
+                                    sourceFileIndex = result.getNullableInt("source_file_index"),
+                                    sourceIntervalIndex = result.getNullableInt("source_interval_index"),
+                                )
+                            )
+                    }
                 }
             }
         }
-        return pieces
+        return piecesByTraining
     }
 
     private fun ownerOfAthlete(
@@ -624,6 +724,8 @@ internal class SyncService(
         private const val MAX_NAME_LENGTH = 128
         private const val MAX_SERIAL_LENGTH = 64
         private const val MAX_WEIGHT_TENTHS = 5_000
+        private const val MAX_PULL_ROWS = 200
+        private const val SQLITE_IN_CHUNK = 500
 
         private const val ATHLETE_BELONGS_TO_ANOTHER_ACCOUNT = "Athlete belongs to another account"
 

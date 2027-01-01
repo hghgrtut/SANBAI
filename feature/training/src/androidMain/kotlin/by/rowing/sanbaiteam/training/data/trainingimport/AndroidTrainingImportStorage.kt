@@ -27,6 +27,9 @@ internal class AndroidTrainingImportStorage(private val context: Context) : Trai
     override fun readImportFile(relativePath: String): ByteArray? =
         File(context.filesDir, relativePath).takeIf { file -> file.exists() }?.readBytes()
 
+    override fun importFileSize(relativePath: String): Long? =
+        File(context.filesDir, relativePath).takeIf { file -> file.isFile }?.length()
+
     override fun deleteImportFile(relativePath: String) {
         File(context.filesDir, relativePath).delete()
     }

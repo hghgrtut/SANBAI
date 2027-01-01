@@ -33,29 +33,31 @@ internal class PushBatchPlannerTest {
             items = items,
             maxBytes = PushBatchPlanner.DEFAULT_MAX_BYTES,
         )
+        val request = PushBatchPlanner.buildRequest(items = batch.selected)
         assertEquals(
             expected = 1,
-            actual = batch.request.athletes.size
+            actual = request.athletes.size
         )
         assertEquals(
             expected = 1,
-            actual = batch.request.weights.size
+            actual = request.weights.size
         )
         assertEquals(
             expected = 1,
-            actual = batch.request.trainings.size
+            actual = request.trainings.size
         )
         assertEquals(
             expected = listOf(10L to 1L, 11L to 2L, 12L to 3L),
-            actual = batch.completions.map { it.id to it.version },
+            actual = batch.selected.map { item -> item.outboxId to item.outboxVersion },
         )
+        val files = batch.selected.mapNotNull { item -> item.fileCompletion }
         assertEquals(
             expected = 1,
-            actual = batch.files.size
+            actual = files.size
         )
         assertEquals(
             expected = "sync-3",
-            actual = batch.files.single().syncId
+            actual = files.single().syncId
         )
     }
 
@@ -77,7 +79,7 @@ internal class PushBatchPlannerTest {
                 items = remaining,
                 maxBytes = budget,
             )
-            val selected = batch.request.trainings.map { dto -> dto.id }
+            val selected = batch.selected.mapNotNull { item -> item.training?.id }
             assertTrue(selected.isNotEmpty())
             assertTrue(measure(remaining.take(selected.size)) <= budget)
             planned += remaining.take(selected.size)
@@ -102,8 +104,8 @@ internal class PushBatchPlannerTest {
             items = listOf(item),
             maxBytes = 256,
         )
-        assertTrue(batch.completions.isEmpty())
-        assertTrue(batch.request.trainings.isEmpty())
+        assertTrue(batch.selected.isEmpty())
+        assertTrue(PushBatchPlanner.buildRequest(batch.selected).trainings.isEmpty())
         assertEquals(
             expected = 1,
             actual = batch.skipped.size
@@ -124,7 +126,7 @@ internal class PushBatchPlannerTest {
             items = listOf(item),
             maxBytes = 16,
         )
-        assertTrue(batch.completions.isEmpty())
+        assertTrue(batch.selected.isEmpty())
         assertTrue(batch.skipped.isNotEmpty())
         assertEquals(
             expected = SyncErrorKind.PAYLOAD_TOO_LARGE,
@@ -149,7 +151,7 @@ internal class PushBatchPlannerTest {
         )
         assertEquals(
             expected = listOf(2L),
-            actual = batch.completions.map { it.id }
+            actual = batch.selected.map { item -> item.outboxId }
         )
         assertEquals(
             expected = 1,

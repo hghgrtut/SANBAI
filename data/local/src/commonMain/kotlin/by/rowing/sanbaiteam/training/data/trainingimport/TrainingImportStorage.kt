@@ -18,6 +18,8 @@ interface TrainingImportStorage {
 
     fun readImportFile(relativePath: String): ByteArray?
 
+    fun importFileSize(relativePath: String): Long? = readImportFile(relativePath)?.size?.toLong()
+
     fun deleteImportFile(relativePath: String)
 }
 

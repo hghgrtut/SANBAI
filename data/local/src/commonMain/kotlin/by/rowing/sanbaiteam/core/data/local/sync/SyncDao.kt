@@ -16,6 +16,19 @@ import by.rowing.sanbaiteam.training.data.local.SavedTrainingFilterDao
 import kotlinx.coroutines.flow.Flow
 
 @AllowDetektPublic
+data class SyncCounts(
+    val pendingChanges: Int,
+    val unownedAthletes: Int,
+    val unownedTrainings: Int,
+)
+
+@AllowDetektPublic
+data class SyncOwnerRow(
+    val localId: Long,
+    val ownerAccountId: String?,
+)
+
+@AllowDetektPublic
 data class AthleteForApply(
     val syncId: String,
     val ownerAccountId: String?,
@@ -89,6 +102,12 @@ interface SyncDao {
     @Query("SELECT * FROM sync_athlete_meta")
     fun observeAllAthleteMeta(): Flow<List<SyncAthleteMetaEntity>>
 
+    @Query("SELECT localAthleteId AS localId, ownerAccountId FROM sync_athlete_meta")
+    fun observeAthleteOwners(): Flow<List<SyncOwnerRow>>
+
+    @Query("SELECT localAthleteId AS localId, ownerAccountId FROM sync_athlete_meta")
+    suspend fun getAllAthleteOwners(): List<SyncOwnerRow>
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertAthleteMeta(meta: SyncAthleteMetaEntity)
 
@@ -118,6 +137,22 @@ interface SyncDao {
 
     @Query("SELECT * FROM sync_training_meta")
     fun observeAllTrainingMeta(): Flow<List<SyncTrainingMetaEntity>>
+
+    @Query("SELECT localTrainingId AS localId, ownerAccountId FROM sync_training_meta")
+    fun observeTrainingOwners(): Flow<List<SyncOwnerRow>>
+
+    @Query("SELECT localTrainingId AS localId, ownerAccountId FROM sync_training_meta")
+    suspend fun getAllTrainingOwners(): List<SyncOwnerRow>
+
+    @Query(
+        """
+        SELECT
+            (SELECT COUNT(*) FROM sync_outbox) AS pendingChanges,
+            (SELECT COUNT(*) FROM sync_athlete_meta WHERE ownerAccountId IS NULL) AS unownedAthletes,
+            (SELECT COUNT(*) FROM sync_training_meta WHERE ownerAccountId IS NULL) AS unownedTrainings
+        """
+    )
+    suspend fun getSyncCounts(): SyncCounts
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertTrainingMeta(meta: SyncTrainingMetaEntity)
@@ -172,6 +207,12 @@ interface SyncDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertOutbox(entry: SyncOutboxEntity): Long
 
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertOutboxList(entries: List<SyncOutboxEntity>)
+
+    @Query("SELECT * FROM sync_outbox")
+    suspend fun getAllOutbox(): List<SyncOutboxEntity>
+
     @Query("UPDATE sync_outbox SET version = version + 1, updatedAtMillis = :nowMillis WHERE id = :id")
     suspend fun bumpOutbox(
         id: Long,
@@ -204,6 +245,30 @@ interface SyncDao {
         }
     }
 
+    @Transaction
+    suspend fun enqueueOutboxBatch(
+        entries: List<Pair<String, String>>,
+        nowMillis: Long,
+    ) {
+        val existing = getAllOutbox().associateBy { entry -> entry.entityType to entry.entityKey }
+        val newEntries = mutableListOf<SyncOutboxEntity>()
+        entries.distinct().forEach { (entityType, entityKey) ->
+            existing[entityType to entityKey]?.let { current ->
+                bumpOutbox(
+                    id = current.id,
+                    nowMillis = nowMillis,
+                )
+            } ?: run {
+                newEntries += SyncOutboxEntity(
+                    entityType = entityType,
+                    entityKey = entityKey,
+                    updatedAtMillis = nowMillis,
+                )
+            }
+        }
+        insertOutboxList(entries = newEntries)
+    }
+
     @Query(
         """
         SELECT * FROM sync_outbox
@@ -227,6 +292,12 @@ interface SyncDao {
         version: Long,
     )
 
+    @Query("DELETE FROM sync_outbox WHERE id IN (:ids) AND version = :version")
+    suspend fun deleteOutboxVersions(
+        ids: List<Long>,
+        version: Long,
+    )
+
     @Query("DELETE FROM sync_outbox WHERE entityType = :entityType AND entityKey = :entityKey")
     suspend fun deleteOutbox(
         entityType: String,
@@ -241,10 +312,18 @@ interface SyncDao {
         entries: List<OutboxCompletion>,
         files: List<TrainingFileCompletion>,
     ) {
-        entries.forEach { entry -> deleteOutboxVersion(entry.id, entry.version) }
+        entries.groupBy { entry -> entry.version }.forEach { (version, group) ->
+            deleteOutboxVersions(
+                ids = group.map { entry -> entry.id },
+                version = version,
+            )
+        }
+        if (files.isEmpty()) return
+        val metaBySyncId = getAllTrainingMeta().associateBy { meta -> meta.syncId }
+        val outboxKeys = getAllOutbox().map { entry -> entry.entityType to entry.entityKey }.toHashSet()
         files.forEach { file ->
-            val meta = getTrainingMetaBySyncId(file.syncId) ?: return@forEach
-            val hasNewerChange = getOutbox(SyncLocalChanges.ENTITY_TRAINING, file.syncId) != null
+            val meta = metaBySyncId[file.syncId] ?: return@forEach
+            val hasNewerChange = (SyncLocalChanges.ENTITY_TRAINING to file.syncId) in outboxKeys
             if (!hasNewerChange) {
                 markTrainingFileSynced(
                     localTrainingId = meta.localTrainingId,
@@ -258,6 +337,9 @@ interface SyncDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun putTombstone(tombstone: SyncTombstoneEntity)
+
+    @Query("SELECT * FROM sync_tombstone")
+    suspend fun getAllTombstones(): List<SyncTombstoneEntity>
 
     @Query("SELECT COUNT(*) FROM sync_tombstone WHERE entityType = :entityType AND entityKey = :entityKey")
     suspend fun countTombstone(
@@ -359,40 +441,51 @@ interface SyncDao {
         weights: List<WeightForApply>,
         trainings: List<TrainingForApply>,
     ) {
+        val tombstoneKeys =
+            getAllTombstones().map { tombstone -> tombstone.entityType to tombstone.entityKey }.toHashSet()
+        val athleteMetaBySyncId = getAllAthleteMeta().associateBy { meta -> meta.syncId }.toMutableMap()
+        val trainingMetaBySyncId = getAllTrainingMeta().associateBy { meta -> meta.syncId }.toMutableMap()
         val tombstonedAthleteIds = mutableSetOf<String>()
         athletes.forEach { athlete ->
-            if (countTombstone(SyncLocalChanges.ENTITY_ATHLETE, athlete.syncId) > 0) {
+            if ((SyncLocalChanges.ENTITY_ATHLETE to athlete.syncId) in tombstoneKeys) {
                 tombstonedAthleteIds += athlete.syncId
                 return@forEach
             }
-            applyPullAthlete(athlete = athlete)
+            applyPullAthlete(
+                athlete = athlete,
+                metaBySyncId = athleteMetaBySyncId,
+            )
         }
         weights.forEach { weight ->
-            if (weight.athleteSyncId in tombstonedAthleteIds) return@forEach
-            if (countTombstone(
-                    SyncLocalChanges.ENTITY_ATHLETE,
-                    weight.athleteSyncId,
-                ) > 0
-            ) {
+            if (weight.athleteSyncId in tombstonedAthleteIds ||
+                (SyncLocalChanges.ENTITY_ATHLETE to weight.athleteSyncId) in tombstoneKeys) {
                 return@forEach
             }
             val weightKey = SyncLocalChanges.weightKey(
                 athleteSyncId = weight.athleteSyncId,
                 dateMillis = weight.dateMillis,
             )
-            if (countTombstone(SyncLocalChanges.ENTITY_WEIGHT, weightKey) > 0) return@forEach
-            val athleteMeta = getAthleteMetaBySyncId(weight.athleteSyncId) ?: return@forEach
+            if ((SyncLocalChanges.ENTITY_WEIGHT to weightKey) in tombstoneKeys) {
+                return@forEach
+            }
             upsertWeight(
                 AthleteWeightEntity(
-                    athleteId = athleteMeta.localAthleteId,
+                    athleteId = athleteMetaBySyncId[weight.athleteSyncId]?.localAthleteId ?: return@forEach,
                     dateMillis = weight.dateMillis,
                     weightTenths = weight.weightTenths,
                 )
             )
         }
         trainings.forEach { training ->
-            if (countTombstone(SyncLocalChanges.ENTITY_TRAINING, training.syncId) > 0) return@forEach
-            applyPullTraining(training = training)
+            if ((SyncLocalChanges.ENTITY_TRAINING to training.syncId) in tombstoneKeys) {
+                return@forEach
+            }
+            applyPullTraining(
+                training = training,
+                athleteMetaBySyncId = athleteMetaBySyncId,
+                trainingMetaBySyncId = trainingMetaBySyncId,
+                tombstoneKeys = tombstoneKeys,
+            )
         }
     }
 
@@ -434,8 +527,11 @@ interface SyncDao {
         deleteAllAthleteMeta()
     }
 
-    private suspend fun applyPullAthlete(athlete: AthleteForApply) {
-        val meta = getAthleteMetaBySyncId(athlete.syncId)
+    private suspend fun applyPullAthlete(
+        athlete: AthleteForApply,
+        metaBySyncId: MutableMap<String, SyncAthleteMetaEntity>,
+    ) {
+        val meta = metaBySyncId[athlete.syncId]
         if (meta == null) {
             val newId = insertAthlete(
                 AthleteEntity(
@@ -445,13 +541,13 @@ interface SyncDao {
                     speedCoachSerial = athlete.speedCoachSerial,
                 )
             )
-            insertAthleteMeta(
-                SyncAthleteMetaEntity(
-                    localAthleteId = newId,
-                    syncId = athlete.syncId,
-                    ownerAccountId = athlete.ownerAccountId,
-                )
+            val newMeta = SyncAthleteMetaEntity(
+                localAthleteId = newId,
+                syncId = athlete.syncId,
+                ownerAccountId = athlete.ownerAccountId,
             )
+            insertAthleteMeta(newMeta)
+            metaBySyncId[athlete.syncId] = newMeta
             return
         }
         val existing = getAthlete(meta.localAthleteId)
@@ -465,13 +561,13 @@ interface SyncDao {
                 )
             )
             deleteAthleteMeta(localAthleteId = meta.localAthleteId)
-            insertAthleteMeta(
-                SyncAthleteMetaEntity(
-                    localAthleteId = newId,
-                    syncId = athlete.syncId,
-                    ownerAccountId = athlete.ownerAccountId,
-                )
+            val newMeta = SyncAthleteMetaEntity(
+                localAthleteId = newId,
+                syncId = athlete.syncId,
+                ownerAccountId = athlete.ownerAccountId,
             )
+            insertAthleteMeta(newMeta)
+            metaBySyncId[athlete.syncId] = newMeta
             return
         }
         updateAthlete(
@@ -484,11 +580,17 @@ interface SyncDao {
         )
         if (meta.ownerAccountId != athlete.ownerAccountId) {
             updateAthleteOwner(meta.localAthleteId, athlete.ownerAccountId)
+            metaBySyncId[athlete.syncId] = meta.copy(ownerAccountId = athlete.ownerAccountId)
         }
     }
 
-    private suspend fun applyPullTraining(training: TrainingForApply) {
-        val meta = getTrainingMetaBySyncId(training.syncId)
+    private suspend fun applyPullTraining(
+        training: TrainingForApply,
+        athleteMetaBySyncId: Map<String, SyncAthleteMetaEntity>,
+        trainingMetaBySyncId: MutableMap<String, SyncTrainingMetaEntity>,
+        tombstoneKeys: Set<Pair<String, String>>,
+    ) {
+        val meta = trainingMetaBySyncId[training.syncId]
         val localTrainingId = if (meta == null) {
             val newId = insertTraining(
                 TrainingEntity(
@@ -496,17 +598,17 @@ interface SyncDao {
                     type = training.type,
                 )
             )
-            insertTrainingMeta(
-                SyncTrainingMetaEntity(
-                    localTrainingId = newId,
-                    syncId = training.syncId,
-                    ownerAccountId = training.ownerAccountId,
-                    sourceFileSha256 = training.sourceFileSha256,
-                    sourceFileSizeBytes = training.sourceFileSizeBytes,
-                    sourceFileExtension = training.sourceFileExtension,
-                    sourceFileDirty = false,
-                )
+            val newMeta = SyncTrainingMetaEntity(
+                localTrainingId = newId,
+                syncId = training.syncId,
+                ownerAccountId = training.ownerAccountId,
+                sourceFileSha256 = training.sourceFileSha256,
+                sourceFileSizeBytes = training.sourceFileSizeBytes,
+                sourceFileExtension = training.sourceFileExtension,
+                sourceFileDirty = false,
             )
+            insertTrainingMeta(newMeta)
+            trainingMetaBySyncId[training.syncId] = newMeta
             newId
         } else {
             val existing = getTraining(meta.localTrainingId)
@@ -518,17 +620,17 @@ interface SyncDao {
                     )
                 )
                 deleteTrainingMeta(localTrainingId = meta.localTrainingId)
-                insertTrainingMeta(
-                    SyncTrainingMetaEntity(
-                        localTrainingId = newId,
-                        syncId = training.syncId,
-                        ownerAccountId = training.ownerAccountId,
-                        sourceFileSha256 = training.sourceFileSha256,
-                        sourceFileSizeBytes = training.sourceFileSizeBytes,
-                        sourceFileExtension = training.sourceFileExtension,
-                        sourceFileDirty = false,
-                    )
+                val newMeta = SyncTrainingMetaEntity(
+                    localTrainingId = newId,
+                    syncId = training.syncId,
+                    ownerAccountId = training.ownerAccountId,
+                    sourceFileSha256 = training.sourceFileSha256,
+                    sourceFileSizeBytes = training.sourceFileSizeBytes,
+                    sourceFileExtension = training.sourceFileExtension,
+                    sourceFileDirty = false,
                 )
+                insertTrainingMeta(newMeta)
+                trainingMetaBySyncId[training.syncId] = newMeta
                 newId
             } else {
                 updateTraining(
@@ -537,8 +639,10 @@ interface SyncDao {
                         type = training.type,
                     )
                 )
+                var updatedMeta = meta
                 if (meta.ownerAccountId != training.ownerAccountId) {
                     updateTrainingOwner(meta.localTrainingId, training.ownerAccountId)
+                    updatedMeta = updatedMeta.copy(ownerAccountId = training.ownerAccountId)
                 }
                 if (!meta.sourceFileDirty) {
                     markTrainingFileSynced(
@@ -547,18 +651,23 @@ interface SyncDao {
                         sizeBytes = training.sourceFileSizeBytes,
                         extension = training.sourceFileExtension,
                     )
+                    updatedMeta = updatedMeta.copy(
+                        sourceFileSha256 = training.sourceFileSha256,
+                        sourceFileSizeBytes = training.sourceFileSizeBytes,
+                        sourceFileExtension = training.sourceFileExtension,
+                    )
                 }
+                trainingMetaBySyncId[training.syncId] = updatedMeta
                 meta.localTrainingId
             }
         }
         val resolvedPieces = training.pieces.mapNotNull { piece ->
-            val athleteMeta = getAthleteMetaBySyncId(piece.athleteSyncId) ?: return@mapNotNull null
-            if (countTombstone(SyncLocalChanges.ENTITY_ATHLETE, piece.athleteSyncId) > 0) {
+            if ((SyncLocalChanges.ENTITY_ATHLETE to piece.athleteSyncId) in tombstoneKeys) {
                 return@mapNotNull null
             }
             TrainingAthletePieceEntity(
                 trainingId = localTrainingId,
-                athleteId = athleteMeta.localAthleteId,
+                athleteId = athleteMetaBySyncId[piece.athleteSyncId]?.localAthleteId ?: return@mapNotNull null,
                 order = piece.order,
                 distanceMeters = piece.distanceMeters,
                 timeMillis = piece.timeMillis,
