@@ -91,5 +91,5 @@ private fun AddPieceDraft.validate(): AddPieceFieldErrors = AddPieceFieldErrors(
     time = UiText.of(Res.string.add_training_validation_piece_time)
         .takeIf { (RowingTimeFormat.parseTimeInput(input = timeText) ?: timeMillis) <= 0 },
     strokeRate = UiText.of(Res.string.add_training_validation_piece_stroke_rate)
-        .takeIf { (RowingTimeFormat.parseStrokeRate(input = strokeRateText) ?: strokeRate) <= 0 },
+        .takeIf { (RowingTimeFormat.parsePositiveDecimal(input = strokeRateText) ?: strokeRate) <= 0 },
 )
