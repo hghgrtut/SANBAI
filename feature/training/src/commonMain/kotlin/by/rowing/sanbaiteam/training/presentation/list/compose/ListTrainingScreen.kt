@@ -70,6 +70,7 @@ import by.rowing.sanbaiteam.training.resources.training_filters_empty_action
 import by.rowing.sanbaiteam.training.resources.training_filters_empty_description
 import by.rowing.sanbaiteam.training.resources.training_filters_empty_title
 import by.rowing.sanbaiteam.training.resources.training_list_title
+import by.rowing.sanbaiteam.training.resources.training_read_only_badge
 import by.rowing.sanbaiteam.training.resources.training_no_trainings
 import by.rowing.sanbaiteam.training.resources.training_selection_cancel
 import by.rowing.sanbaiteam.training.resources.training_selection_clear_all
@@ -245,7 +246,13 @@ private fun SelectionTopBar(
                     contentDescription = stringResource(Res.string.training_export_selected_action)
                 )
             }
-            IconButton(onClick = actions::onDeleteClick) {
+            val hasWritableSelection = state.items.any { item ->
+                item.trainingId in state.selectedTrainingIds && !item.isReadOnly
+            }
+            IconButton(
+                onClick = actions::onDeleteClick,
+                enabled = hasWritableSelection,
+            ) {
                 Icon(
                     imageVector = Icons.Default.Delete,
                     contentDescription = stringResource(Res.string.training_delete_action)
@@ -364,7 +371,19 @@ private fun ListTrainingItem(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    TrainingTypeBadge(type = item.trainingType)
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(space = Spacing.XS),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        TrainingTypeBadge(type = item.trainingType)
+                        if (item.isReadOnly) {
+                            Badge(
+                                text = stringResource(Res.string.training_read_only_badge),
+                                containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
                     Text(
                         text = item.trainingDate,
                         style = TypographyPalette.Caption1Regular,

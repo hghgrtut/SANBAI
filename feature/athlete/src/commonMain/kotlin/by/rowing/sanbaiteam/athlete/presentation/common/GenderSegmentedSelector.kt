@@ -20,6 +20,7 @@ internal fun GenderSegmentedSelector(
     isMale: Boolean,
     onGenderChange: (isMale: Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     val options = listOf(
         true to Res.string.athletes_gender_male_short,
@@ -35,6 +36,7 @@ internal fun GenderSegmentedSelector(
         options.forEachIndexed { index, (male, titleRes) ->
             SegmentedButton(
                 selected = isMale == male,
+                enabled = enabled,
                 onClick = { onGenderChange(male) },
                 shape = SegmentedButtonDefaults.itemShape(
                     index = index,

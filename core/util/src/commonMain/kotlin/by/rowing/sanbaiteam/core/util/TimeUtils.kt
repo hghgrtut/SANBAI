@@ -184,3 +184,6 @@ object TimeUtils {
 
 @AllowDetektPublic
 expect fun nowInMillis(): Long
+
+@AllowDetektPublic
+expect fun newUuid(): String

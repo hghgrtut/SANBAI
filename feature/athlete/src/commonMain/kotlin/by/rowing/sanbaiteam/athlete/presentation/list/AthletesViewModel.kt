@@ -111,8 +111,9 @@ internal class AthletesViewModel(
     }
 
     override fun onDeleteClick() {
+        val writableIds = writableSelectedIds()
         viewModelScope.launch {
-            val count = trainingsCleaner.countRelatedTrainings(athleteIds = state.selectedAthleteIds.toList())
+            val count = trainingsCleaner.countRelatedTrainings(athleteIds = writableIds)
             changeState {
                 copy(
                     relatedTrainingsCount = count,
@@ -132,7 +133,7 @@ internal class AthletesViewModel(
     }
 
     override fun onDeleteConfirm() {
-        val selectedIds = state.selectedAthleteIds.toList()
+        val writableIds = writableSelectedIds()
         changeState {
             copy(
                 deleteConfirmationRequested = false,
@@ -140,8 +141,8 @@ internal class AthletesViewModel(
             )
         }
         viewModelScope.launch {
-            trainingsCleaner.deleteRelatedTrainings(athleteIds = selectedIds)
-            repository.deleteAthletes(athleteIds = selectedIds)
+            trainingsCleaner.deleteRelatedTrainings(athleteIds = writableIds)
+            repository.deleteAthletes(athleteIds = writableIds)
             changeState { copy(selectedAthleteIds = emptySet()) }
         }
     }
@@ -198,6 +199,10 @@ internal class AthletesViewModel(
     override fun onDismissExportNotice() {
         changeState { copy(exportNotice = null) }
     }
+
+    private fun writableSelectedIds(): List<Long> = state.items
+        .filter { athlete -> athlete.id in state.selectedAthleteIds && !athlete.isReadOnly }
+        .map { athlete -> athlete.id }
 
     private fun toggleSelection(athleteId: Long) {
         changeState {

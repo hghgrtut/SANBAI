@@ -60,6 +60,7 @@ import by.rowing.sanbaiteam.athlete.resources.athletes_detail_record_time_label
 import by.rowing.sanbaiteam.athlete.resources.athletes_detail_records_header
 import by.rowing.sanbaiteam.athlete.resources.athletes_detail_save_error
 import by.rowing.sanbaiteam.athlete.resources.athletes_detail_title
+import by.rowing.sanbaiteam.athlete.resources.athletes_read_only_badge
 import by.rowing.sanbaiteam.athlete.resources.athletes_weight_chart_content_description
 import by.rowing.sanbaiteam.athlete.resources.athletes_weight_delete_confirm
 import by.rowing.sanbaiteam.athlete.resources.athletes_weight_delete_content_description
@@ -76,6 +77,7 @@ import by.rowing.sanbaiteam.athlete.resources.athletes_weight_table_header
 import by.rowing.sanbaiteam.athlete.resources.athletes_weight_value_kg
 import by.rowing.sanbaiteam.core.util.TimeUtils
 import by.rowing.sanbaiteam.training.data.entity.TrainingPieceType
+import by.rowing.sanbaiteam.uikit.component.Badge
 import by.rowing.sanbaiteam.uikit.component.DataCard
 import by.rowing.sanbaiteam.uikit.component.EmptyState
 import by.rowing.sanbaiteam.uikit.component.Skeleton
@@ -184,7 +186,7 @@ private fun RowDetailsTopBar(
     TopAppBar(
         title = stringResource(Res.string.athletes_detail_title),
         actions = {
-            if (!state.isLoading && !state.notFound) {
+            if (!state.isLoading && !state.notFound && !state.isReadOnly) {
                 IconButton(onClick = actions::onSaveClick) {
                     Icon(
                         imageVector = Icons.Default.Save,
@@ -211,6 +213,13 @@ private fun RowerData(
             .padding(Spacing.M),
         verticalArrangement = Arrangement.spacedBy(Spacing.M)
     ) {
+        if (state.isReadOnly) {
+            Badge(
+                text = stringResource(Res.string.athletes_read_only_badge),
+                containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         ProfileFields(
             state = state,
             actions = actions
@@ -234,6 +243,7 @@ private fun ProfileFields(
         placeholder = stringResource(Res.string.athletes_add_athlete_name_placeholder),
         error = state.nameError != null,
         supportingText = state.nameError?.resolve(),
+        enabled = !state.isReadOnly,
         singleLine = true,
         textStyle = TypographyPaletteSp.Body1Regular,
         modifier = Modifier.fillMaxWidth(),
@@ -251,6 +261,7 @@ private fun ProfileFields(
             supportingText = state.dateError?.resolve()
                 ?: stringResource(Res.string.athletes_add_athlete_birth_date_supporting_text),
             error = state.dateError != null,
+            enabled = !state.isReadOnly,
             singleLine = true,
             modifier = Modifier.weight(weight = 1f),
             textStyle = TypographyPaletteSp.Body1Regular,
@@ -264,6 +275,7 @@ private fun ProfileFields(
         GenderSegmentedSelector(
             isMale = state.isMale,
             onGenderChange = actions::changeGender,
+            enabled = !state.isReadOnly,
             modifier = Modifier
                 .width(width = GENDER_SELECTOR_WIDTH)
                 .padding(top = Spacing.SM),
@@ -274,6 +286,7 @@ private fun ProfileFields(
         onValueChange = actions::changeSpeedCoachSerial,
         label = stringResource(Res.string.athletes_add_athlete_speedcoach_serial_label),
         placeholder = stringResource(Res.string.athletes_add_athlete_speedcoach_serial_placeholder),
+        enabled = !state.isReadOnly,
         singleLine = true,
         modifier = Modifier.fillMaxWidth(),
         textStyle = TypographyPaletteSp.Body1Regular,
@@ -316,7 +329,9 @@ private fun WeightBlock(
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Spacer(modifier = Modifier.weight(weight = 1f))
-            AddTextButton(onClick = actions::openWeightDialog)
+            if (!state.isReadOnly) {
+                AddTextButton(onClick = actions::openWeightDialog)
+            }
             IconButton(onClick = actions::openWeightRangeDialog) {
                 Icon(
                     imageVector = Icons.Filled.Timeline,
@@ -339,7 +354,7 @@ private fun WeightBlock(
         if (state.isWeightTableVisible) {
             WeightTable(
                 weights = state.weights,
-                onDelete = actions::requestDeleteWeight,
+                onDelete = if (state.isReadOnly) null else actions::requestDeleteWeight,
             )
         }
     }
@@ -348,7 +363,7 @@ private fun WeightBlock(
 @Composable
 private fun WeightTable(
     weights: List<AthleteWeightRecord>,
-    onDelete: (Long) -> Unit,
+    onDelete: ((Long) -> Unit)?,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -382,7 +397,7 @@ private fun WeightTable(
 @Composable
 private fun WeightTableItem(
     weight: AthleteWeightRecord,
-    onDelete: (Long) -> Unit,
+    onDelete: ((Long) -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -408,16 +423,18 @@ private fun WeightTableItem(
                 color = MaterialTheme.colorScheme.onSurface,
             )
         }
-        IconButton(
-            modifier = Modifier.size(size = TABLE_DELETE_BUTTON_SIZE),
-            onClick = { onDelete(weight.dateMillis) },
-        ) {
-            Icon(
-                modifier = Modifier.size(size = TABLE_DELETE_ICON_SIZE),
-                imageVector = Icons.Default.Delete,
-                contentDescription = stringResource(Res.string.athletes_weight_delete_content_description),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        if (onDelete != null) {
+            IconButton(
+                modifier = Modifier.size(size = TABLE_DELETE_BUTTON_SIZE),
+                onClick = { onDelete(weight.dateMillis) },
+            ) {
+                Icon(
+                    modifier = Modifier.size(size = TABLE_DELETE_ICON_SIZE),
+                    imageVector = Icons.Default.Delete,
+                    contentDescription = stringResource(Res.string.athletes_weight_delete_content_description),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }
@@ -538,6 +555,7 @@ private fun RecordsSection(
             RecordTypeBlock(
                 type = type,
                 records = state.recordsByType[type].orEmpty(),
+                isReadOnly = state.isReadOnly,
                 actions = actions
             )
         }
@@ -548,6 +566,7 @@ private fun RecordsSection(
 private fun RecordTypeBlock(
     type: TrainingPieceType,
     records: List<PersonalBestDraft>,
+    isReadOnly: Boolean,
     actions: AthleteDetailScreenActions,
 ) {
     Column(
@@ -556,11 +575,12 @@ private fun RecordTypeBlock(
     ) {
         RecordTypeHeader(
             title = stringResource(type.uiResId),
-            onAdd = { actions.addRecord(type) }
+            onAdd = if (isReadOnly) null else ({ actions.addRecord(type) }),
         )
         records.forEach { record ->
             RecordRow(
                 record = record,
+                isReadOnly = isReadOnly,
                 onDistanceChange = { newDistance ->
                     actions.changeRecordDistance(
                         type = type,
@@ -589,7 +609,7 @@ private fun RecordTypeBlock(
 @Composable
 private fun RecordTypeHeader(
     title: String,
-    onAdd: () -> Unit,
+    onAdd: (() -> Unit)?,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -600,13 +620,16 @@ private fun RecordTypeHeader(
             style = TypographyPalette.H4,
             modifier = Modifier.weight(weight = 1f)
         )
-        AddTextButton(onClick = onAdd)
+        if (onAdd != null) {
+            AddTextButton(onClick = onAdd)
+        }
     }
 }
 
 @Composable
 private fun RecordRow(
     record: PersonalBestDraft,
+    isReadOnly: Boolean,
     onDistanceChange: (String) -> Unit,
     onTimeChange: (String) -> Unit,
     onRemove: () -> Unit,
@@ -622,6 +645,7 @@ private fun RecordRow(
             label = stringResource(Res.string.athletes_detail_record_distance_label),
             contentPadding = RECORD_FIELD_CONTENT_PADDING,
             textStyle = TypographyPaletteSp.Body1Regular,
+            enabled = !isReadOnly,
             keyboardOptions = KeyboardOptions.number(),
             modifier = Modifier.weight(weight = 1f)
         )
@@ -631,16 +655,19 @@ private fun RecordRow(
             label = stringResource(Res.string.athletes_detail_record_time_label),
             contentPadding = RECORD_FIELD_CONTENT_PADDING,
             textStyle = TypographyPaletteSp.Body1Regular,
+            enabled = !isReadOnly,
             keyboardOptions = KeyboardOptions.time(imeAction = ImeAction.Done),
             modifier = Modifier.weight(weight = 1f)
         )
-        IconButton(onClick = onRemove) {
-            Icon(
-                imageVector = Icons.Default.Delete,
-                contentDescription = stringResource(Res.string.athletes_detail_delete_record),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(RECORD_ICON_SIZE)
-            )
+        if (!isReadOnly) {
+            IconButton(onClick = onRemove) {
+                Icon(
+                    imageVector = Icons.Default.Delete,
+                    contentDescription = stringResource(Res.string.athletes_detail_delete_record),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(RECORD_ICON_SIZE)
+                )
+            }
         }
     }
 }

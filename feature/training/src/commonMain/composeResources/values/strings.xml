@@ -9,6 +9,7 @@
     <string name="add_training_validation_piece_time">Укажите время отрезка (м:сс.д)</string>
     <string name="add_training_validation_piece_stroke_rate">Укажите частоту гребков</string>
     <string name="training_list_title">Тренировки</string>
+    <string name="training_read_only_badge">Только чтение</string>
     <string name="training_no_trainings">Нет тренировок</string>
     <string name="training_filter_content_description">Фильтр тренировок</string>
     <string name="training_filters_title">Фильтры</string>

@@ -214,7 +214,10 @@ internal class ServerApiTest : ApiTestBase() {
     @Test
     fun `auth endpoints enforce rate limits and send no-store`() = runServer(
         dataDir = tempDir(),
-        rateLimit = RateLimitConfig(maxRequests = 2, windowMillis = 60_000L),
+        rateLimit = RateLimitConfig(
+            maxRequests = 2,
+            windowMillis = 60_000L
+        ),
     ) { client ->
         val first = client.postLogin(
             username = "missing_user",

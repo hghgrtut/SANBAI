@@ -183,13 +183,25 @@ private suspend fun HttpClient.assertInvalidPushPayloadsRejected(
             )
         ),
     )
-    assertPushRejected(
-        token = token,
-        request = SyncPushRequest(athletes = listOf(athleteDto(id = newUuid(), name = "  "))),
+    val blankNameAthlete = athleteDto(
+        id = newUuid(),
+        name = "  "
     )
     assertPushRejected(
         token = token,
-        request = SyncPushRequest(weights = listOf(weightDto(athleteId = athleteId, weightTenths = -1))),
+        request = SyncPushRequest(athletes = listOf(blankNameAthlete)),
+    )
+    val minusWeight = weightDto(
+        athleteId = athleteId,
+        weightTenths = -1
+    )
+    assertPushRejected(
+        token = token,
+        request = SyncPushRequest(weights = listOf(minusWeight)),
+    )
+    val minusPiece = pieceDto(
+        athleteId = athleteId,
+        order = -1
     )
     assertPushRejected(
         token = token,
@@ -197,7 +209,7 @@ private suspend fun HttpClient.assertInvalidPushPayloadsRejected(
             trainings = listOf(
                 trainingDto(
                     id = newUuid(),
-                    pieces = listOf(pieceDto(athleteId = athleteId, order = -1)),
+                    pieces = listOf(minusPiece),
                 )
             ),
         ),

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sync_error_network">Нет связи с сервером. Попробуйте ещё раз.</string>
+    <string name="sync_error_session">Сессия не найдена. Войдите снова.</string>
+    <string name="sync_error_unauthorized">Сессия истекла. Войдите снова; локальные данные сохранены.</string>
+    <string name="sync_error_forbidden">Сервер отклонил изменение чужих данных.</string>
+    <string name="sync_error_not_found">Данные не найдены на сервере.</string>
+    <string name="sync_error_invalid_credentials">Неверное имя пользователя или пароль.</string>
+    <string name="sync_error_username_taken">Такое имя уже занято.</string>
+    <string name="sync_error_invite_not_found">Код тренера не найден.</string>
+    <string name="sync_error_own_invite_code">Нельзя привязаться по своему коду.</string>
+    <string name="sync_error_invalid_request">Проверьте введённые данные.</string>
+    <string name="sync_error_invalid_data">Сервер не смог прочитать файл тренировки.</string>
+    <string name="sync_error_unknown_athlete">Тренировка ссылается на неизвестного спортсмена.</string>
+    <string name="sync_error_payload_too_large">Файл или изменения слишком большие для отправки.</string>
+    <string name="sync_error_too_many_requests">Слишком много попыток. Попробуйте позже.</string>
+    <string name="sync_error_file_unavailable">Файл тренировки недоступен.</string>
+    <string name="sync_error_server">Ошибка сервера. Попробуйте позже.</string>
+    <string name="sync_error_local_unclaimed">На устройстве есть локальные данные без владельца. Сначала привяжите их к аккаунту.</string>
+    <string name="sync_error_unknown">Не удалось выполнить операцию.</string>
+</resources>

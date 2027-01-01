@@ -7,6 +7,8 @@ import by.rowing.sanbaiteam.training.data.entity.TrainingWorkDisplayMode
 
 internal interface SettingsActions : NavigateBackAware {
 
+    fun onSyncClick()
+
     fun onThemeModeChanged(mode: AppThemeMode)
 
     fun onWorkDisplayModeChanged(
@@ -18,6 +20,7 @@ internal interface SettingsActions : NavigateBackAware {
 
         fun empty() = object : SettingsActions {
 
+            override fun onSyncClick() {}
             override fun onThemeModeChanged(mode: AppThemeMode) {}
             override fun onWorkDisplayModeChanged(
                 pieceType: TrainingPieceType,

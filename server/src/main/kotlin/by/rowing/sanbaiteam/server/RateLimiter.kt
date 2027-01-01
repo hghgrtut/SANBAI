@@ -6,7 +6,7 @@ import java.util.concurrent.ConcurrentHashMap
 
 private data class RateWindow(
     val startsAtMillis: Long,
-    var count: Int,
+    val count: Int,
 )
 
 /**
@@ -25,35 +25,40 @@ internal class RateLimiter(
     fun checkLogin(
         remoteAddress: String,
         username: String
-    ) {
-        acquire(
-            key = "login:$remoteAddress:${username.trim().lowercase()}",
-            limit = config.maxRequests
-        )
-        acquire(
-            key = "ip:$remoteAddress",
-            limit = config.maxRequests * IP_MULTIPLIER
-        )
-    }
+    ) = acquireWithIp(
+        key = "login",
+        remoteAddress = remoteAddress,
+        username = username
+    )
 
     fun checkRegister(
         remoteAddress: String,
         username: String
-    ) {
-        acquire(
-            key = "register:$remoteAddress:${username.trim().lowercase()}",
-            limit = config.maxRequests
-        )
-        acquire(
-            key = "ip:$remoteAddress",
-            limit = config.maxRequests * IP_MULTIPLIER
-        )
-    }
+    ) = acquireWithIp(
+        key = "register",
+        remoteAddress = remoteAddress,
+        username = username
+    )
 
     fun checkLink(userId: String) {
         acquire(
             key = "link:$userId",
             limit = config.maxRequests
+        )
+    }
+
+    private fun acquireWithIp(
+        key: String,
+        remoteAddress: String,
+        username: String
+    ) {
+        acquire(
+            key = "$key:$remoteAddress:${username.trim().lowercase()}",
+            limit = config.maxRequests
+        )
+        acquire(
+            key = "ip:$remoteAddress",
+            limit = config.maxRequests * IP_MULTIPLIER
         )
     }
 
@@ -67,12 +72,14 @@ internal class RateLimiter(
             when {
                 window == null || now - window.startsAtMillis >= config.windowMillis -> {
                     allowed = true
-                    RateWindow(startsAtMillis = now, count = 1)
+                    RateWindow(
+                        startsAtMillis = now,
+                        count = 1
+                    )
                 }
                 window.count < limit -> {
                     allowed = true
-                    window.count += 1
-                    window
+                    window.copy(count = window.count + 1)
                 }
                 else -> window
             }

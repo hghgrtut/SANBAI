@@ -2,12 +2,15 @@ package by.rowing.sanbaiteam.settings.presentation
 
 import androidx.lifecycle.viewModelScope
 import by.rowing.sanbaiteam.core.presentation.compose.ComposeNavigator
+import by.rowing.sanbaiteam.core.presentation.compose.getReturnToScreenNavOptions
 import by.rowing.sanbaiteam.core.presentation.screen.base.ComposeBaseViewModel
 import by.rowing.sanbaiteam.settings.data.model.AppThemeMode
 import by.rowing.sanbaiteam.settings.data.repository.AppThemeSettingsRepository
 import by.rowing.sanbaiteam.settings.data.repository.WorkDisplaySettingsRepository
 import by.rowing.sanbaiteam.settings.presentation.models.SettingsUiState
 import by.rowing.sanbaiteam.settings.presentation.models.WorkDisplaySettingItem
+import by.rowing.sanbaiteam.settings.presentation.navigation.SettingsNavigation
+import by.rowing.sanbaiteam.syncfeature.presentation.navigation.SyncNavGraphProvider
 import by.rowing.sanbaiteam.training.data.entity.TrainingPieceType
 import by.rowing.sanbaiteam.training.data.entity.TrainingWorkDisplayMode
 import kotlinx.coroutines.launch
@@ -52,6 +55,13 @@ internal class SettingsViewModel(
         workDisplayRepository.setMode(
             pieceType = pieceType,
             mode = mode,
+        )
+    }
+
+    override fun onSyncClick() {
+        SyncNavGraphProvider.navigateToSync(
+            composeNavigator = composeNavigator,
+            navOptions = getReturnToScreenNavOptions<SettingsNavigation.Settings>(),
         )
     }
 

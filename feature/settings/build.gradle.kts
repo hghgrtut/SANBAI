@@ -21,6 +21,7 @@ kotlin {
             implementation(project(":core:navigation"))
             implementation(project(":core:base"))
             implementation(project(":uikit"))
+            implementation(project(":feature:sync"))
             implementation(compose.components.resources)
         }
         commonTest.dependencies {

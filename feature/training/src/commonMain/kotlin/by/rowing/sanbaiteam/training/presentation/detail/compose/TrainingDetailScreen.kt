@@ -40,9 +40,11 @@ import by.rowing.sanbaiteam.training.resources.training_detail_compare_count
 import by.rowing.sanbaiteam.training.resources.training_detail_not_found
 import by.rowing.sanbaiteam.training.resources.training_detail_settings_title
 import by.rowing.sanbaiteam.training.resources.training_detail_title
+import by.rowing.sanbaiteam.training.resources.training_read_only_badge
 import by.rowing.sanbaiteam.training.resources.training_split_chip_distance
 import by.rowing.sanbaiteam.training.resources.training_split_chip_time
 import by.rowing.sanbaiteam.training.resources.training_split_clear
+import by.rowing.sanbaiteam.uikit.component.Badge
 import by.rowing.sanbaiteam.uikit.component.Chip
 import by.rowing.sanbaiteam.uikit.component.DataCard
 import by.rowing.sanbaiteam.uikit.component.EmptyState
@@ -203,6 +205,14 @@ private fun Training(
                     text = state.dateFormatted,
                     style = TypographyPaletteSp.H2
                 )
+                if (state.isReadOnly) {
+                    Badge(
+                        modifier = Modifier.padding(bottom = Spacing.XS),
+                        text = stringResource(Res.string.training_read_only_badge),
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 when {
                     state.splitLength != null -> SplitModeChip(
                         length = state.splitLength,

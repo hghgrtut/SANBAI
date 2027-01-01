@@ -33,6 +33,7 @@
     <string name="athletes_add_athlete_gender_male">Мужской</string>
     <string name="athletes_add_athlete_gender_female">Женский</string>
     <string name="athletes_detail_title">Спортсмен</string>
+    <string name="athletes_read_only_badge">Только чтение</string>
     <string name="athletes_detail_records_header">Рекорды</string>
     <string name="athletes_detail_record_distance_label">Дистанция (м)</string>
     <string name="athletes_detail_record_time_label">Время (м:сс.д)</string>

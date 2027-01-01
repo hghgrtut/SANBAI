@@ -71,12 +71,19 @@ internal class AddTrainingViewModel(
     init {
         viewModelScope.launch {
             athleteRepository.allAthletes.collectLatest { athletes ->
+                val writable = athletes.filterNot { athlete -> athlete.isReadOnly }
                 changeState {
                     copy(
-                        rowersCatalog = athletes,
-                        crewAthletes = athletes.singleOrNull()?.id?.let { theOnlyRowerId ->
+                        rowersCatalog = writable,
+                        crewAthletes = writable.singleOrNull()?.id?.let { theOnlyRowerId ->
                             listOfNotNull(crewAthletes.firstOrNull()?.copy(rowerId = theOnlyRowerId))
-                        } ?: crewAthletes,
+                        } ?: crewAthletes.map { athlete ->
+                            if (athlete.rowerId != 0L && writable.none { rower -> rower.id == athlete.rowerId }) {
+                                athlete.copy(rowerId = 0L)
+                            } else {
+                                athlete
+                            }
+                        },
                     )
                 }
             }
@@ -500,13 +507,17 @@ internal class AddTrainingViewModel(
         }
     }
 
-    private suspend fun resolveImportedAthleteId(parsed: ParsedTrainingImport): Long =
-        parsed.deviceSerial?.let { athleteRepository.findAthleteIdBySpeedCoachSerial(it) } ?: run {
+    private suspend fun resolveImportedAthleteId(parsed: ParsedTrainingImport): Long = parsed.deviceSerial
+        ?.let { serial -> athleteRepository.findAthleteIdBySpeedCoachSerial(serial) }
+        ?.takeIf { athleteId -> !athleteRepository.isAthleteReadOnly(athleteId) }
+        ?: run {
             val catalog = state.rowersCatalog
             if (catalog.isNotEmpty()) {
                 catalog.singleOrNull()?.id
             } else {
-                athleteRepository.getAllAthletesOnce().singleOrNull()?.id
+                athleteRepository.getAllAthletesOnce()
+                    .singleOrNull { athlete -> !athleteRepository.isAthleteReadOnly(athlete.id) }
+                    ?.id
             }
         } ?: 0L
 

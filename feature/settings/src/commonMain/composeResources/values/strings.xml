@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="settings_title">Настройки</string>
+    <string name="settings_account_section">Аккаунт</string>
+    <string name="settings_account_section_hint">Управление аккаунтом</string>
+    <string name="settings_account_sync_title">Синхронизация</string>
+    <string name="settings_account_sync_action">Открыть</string>
     <string name="settings_theme_section">Тема оформления</string>
     <string name="settings_theme_hint">Авто — как в системе. Можно принудительно выбрать светлую или тёмную тему.</string>
     <string name="settings_theme_label">Тема</string>

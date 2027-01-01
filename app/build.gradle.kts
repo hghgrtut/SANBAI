@@ -60,10 +60,12 @@ dependencies {
     implementation(project(":core:settings"))
     implementation(project(":data:local"))
     implementation(project(":data:backup"))
+    implementation(project(":data:sync"))
     implementation(project(":feature:calculator"))
     implementation(project(":feature:athlete"))
     implementation(project(":feature:training"))
     implementation(project(":feature:settings"))
+    implementation(project(":feature:sync"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)

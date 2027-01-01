@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.flowOf
 
 internal class FakeAthletesRepository(
     initial: List<AthleteEntity> = emptyList(),
-    val weights: MutableList<AthleteWeightEntity> = mutableListOf(),
+    private val weights: MutableList<AthleteWeightEntity> = mutableListOf(),
 ) : AthletesRepository {
 
     val athletes: MutableList<AthleteEntity> = initial.toMutableList()
@@ -79,4 +79,6 @@ internal class FakeAthletesRepository(
         athleteId: Long,
         dateMillis: Long
     ) = Unit
+
+    override suspend fun isAthleteReadOnly(athleteId: Long): Boolean = false
 }

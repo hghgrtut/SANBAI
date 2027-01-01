@@ -249,12 +249,12 @@ internal class SyncService(
         }
 
         val newFile = training.sourceFileBase64?.let { base64 ->
-            training.sourceFileExtension?.let { extension ->
-                decodeAndStoreFile(
-                    extension = normalizeExtension(raw = extension),
-                    base64 = base64,
-                )
-            }
+            val extension = training.sourceFileExtension
+                ?: throw invalidRequest("Field 'sourceFileExtension' is required when 'sourceFileBase64' is provided")
+            decodeAndStoreFile(
+                extension = normalizeExtension(raw = extension),
+                base64 = base64,
+            )
         }
         val fileExtension = newFile?.extension ?: existing?.fileExtension
         val fileSha256 = newFile?.sha256 ?: existing?.fileSha256

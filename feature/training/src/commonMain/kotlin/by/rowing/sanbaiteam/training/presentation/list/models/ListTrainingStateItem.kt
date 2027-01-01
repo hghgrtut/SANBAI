@@ -14,4 +14,5 @@ internal data class ListTrainingStateItem(
     val trainingDate: String,
     val trainingWork: String,
     val athletes: List<String>,
+    val isReadOnly: Boolean = false,
 ) : FilterableTraining

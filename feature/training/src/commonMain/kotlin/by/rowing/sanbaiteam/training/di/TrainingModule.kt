@@ -1,6 +1,9 @@
 package by.rowing.sanbaiteam.training.di
 
 import by.rowing.sanbaiteam.athlete.domain.trainings.AthleteTrainingsCleaner
+import by.rowing.sanbaiteam.core.data.local.sync.CurrentAccountProvider
+import by.rowing.sanbaiteam.core.data.local.sync.SyncDao
+import by.rowing.sanbaiteam.core.data.local.sync.SyncLocalChanges
 import by.rowing.sanbaiteam.training.data.chart.TrainingChartReader
 import by.rowing.sanbaiteam.training.data.dashboard.TrainingDashboard
 import by.rowing.sanbaiteam.training.data.dashboard.TrainingDashboardImpl
@@ -25,7 +28,18 @@ val trainingModule = module {
     includes(trainingPlatformModule)
 
     singleOf(::TrainingChartReader)
-    singleOf(::TrainingRepository)
+    single {
+        TrainingRepository(
+            dao = get(),
+            athletesRepository = get(),
+            importStorage = get(),
+            chartReader = get(),
+            workDisplaySettingsRepository = get(),
+            syncDao = get<SyncDao>(),
+            syncLocalChanges = get<SyncLocalChanges>(),
+            currentAccount = get<CurrentAccountProvider>(),
+        )
+    }
     singleOf(::SavedTrainingFiltersRepository)
     singleOf(::RecentTrainingsFilterRepository)
     singleOf(::TrainingDetailSettingsRepository)

@@ -10,6 +10,7 @@ internal data class AthleteDetailState(
     val dateOfBirth: String = "",
     val speedCoachSerial: String = "",
     val isMale: Boolean = true,
+    val isReadOnly: Boolean = false,
     val recordsByType: Map<TrainingPieceType, List<PersonalBestDraft>> = emptyRecordsByType(),
     val weights: List<AthleteWeightRecord> = emptyList(),
     val currentWeightTenths: Int? = null,

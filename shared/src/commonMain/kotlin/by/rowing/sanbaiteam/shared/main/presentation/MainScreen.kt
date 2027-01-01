@@ -46,6 +46,7 @@ import by.rowing.sanbaiteam.core.file.rememberOpenTextFileLauncher
 import by.rowing.sanbaiteam.core.util.TimeUtils
 import by.rowing.sanbaiteam.shared.resources.Res
 import by.rowing.sanbaiteam.shared.resources.calculator_title
+import by.rowing.sanbaiteam.shared.resources.main_account_sync
 import by.rowing.sanbaiteam.shared.resources.main_add_training
 import by.rowing.sanbaiteam.shared.resources.main_add_weight
 import by.rowing.sanbaiteam.shared.resources.main_empty_trainings_hint
@@ -313,6 +314,21 @@ private fun QuickActionsSection(
                 disabledBackground = MaterialTheme.colorScheme.surfaceVariant,
             ),
             debounceClick = actions::navigateToAddTrainingScreen,
+        )
+        Button(
+            modifier = Modifier.fillMaxWidth(),
+            text = stringResource(Res.string.main_account_sync),
+            leadingIcon = {
+                Icon(
+                    imageVector = Icons.Default.Sync,
+                    contentDescription = null,
+                )
+            },
+            buttonColors = ButtonColors.secondary(
+                enabledText = MaterialTheme.colorScheme.onSurface,
+                enabledBorderColor = MaterialTheme.colorScheme.outline,
+            ),
+            debounceClick = actions::navigateToSync,
         )
     }
 }

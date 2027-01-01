@@ -24,13 +24,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import by.rowing.sanbaiteam.athlete.data.model.AthleteItemModel
 import by.rowing.sanbaiteam.athlete.resources.Res
 import by.rowing.sanbaiteam.athlete.resources.athletes_age_years
 import by.rowing.sanbaiteam.athlete.resources.athletes_gender_female_short
 import by.rowing.sanbaiteam.athlete.resources.athletes_gender_male_short
+import by.rowing.sanbaiteam.athlete.resources.athletes_read_only_badge
 import by.rowing.sanbaiteam.uikit.component.Badge
 import by.rowing.sanbaiteam.uikit.component.Checkbox
 import by.rowing.sanbaiteam.uikit.component.CheckedState
@@ -81,7 +81,7 @@ internal fun AthleteListItem(
                 modifier = Modifier
                     .size(AVATAR_SIZE)
                     .background(
-                        color = getAvatarColor(athlete.name),
+                        color = AVATAR_COLORS[abs(athlete.name.hashCode()) % AVATAR_COLORS.size],
                         shape = CircleShape
                     )
             ) {
@@ -115,11 +115,14 @@ internal fun AthleteListItem(
                     )
                     athlete.age?.let { age ->
                         Badge(
-                            text = pluralStringResource(
-                                Res.plurals.athletes_age_years,
-                                age,
-                                age,
-                            )
+                            text = pluralStringResource(Res.plurals.athletes_age_years, age, age)
+                        )
+                    }
+                    if (athlete.isReadOnly) {
+                        Badge(
+                            text = stringResource(Res.string.athletes_read_only_badge),
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
@@ -145,6 +148,3 @@ internal fun AthleteListItem(
         }
     }
 }
-
-private fun getAvatarColor(name: String): Color =
-    AVATAR_COLORS[abs(name.hashCode()) % AVATAR_COLORS.size]

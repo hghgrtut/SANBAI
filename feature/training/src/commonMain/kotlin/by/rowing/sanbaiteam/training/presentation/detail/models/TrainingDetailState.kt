@@ -18,5 +18,6 @@ internal data class TrainingDetailState(
     val hiddenFields: Set<TrainingDetailField> = emptySet(),
     val showSettingsDialog: Boolean = false,
     val isLoading: Boolean = true,
+    val isReadOnly: Boolean = false,
     val notFound: Boolean = false,
 )

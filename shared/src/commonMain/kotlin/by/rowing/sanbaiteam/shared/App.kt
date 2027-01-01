@@ -6,7 +6,11 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.navigation.NavGraphBuilder
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.rememberNavController
@@ -16,9 +20,11 @@ import by.rowing.sanbaiteam.core.annotation.AllowDetektPublic
 import by.rowing.sanbaiteam.core.presentation.compose.ComposeNavigator
 import by.rowing.sanbaiteam.core.presentation.compose.NavigationEvent
 import by.rowing.sanbaiteam.core.presentation.compose.composable
+import by.rowing.sanbaiteam.data.sync.SyncRepository
 import by.rowing.sanbaiteam.settings.data.model.AppThemeMode
 import by.rowing.sanbaiteam.settings.data.repository.AppThemeSettingsRepository
 import by.rowing.sanbaiteam.settings.presentation.navigation.SettingsNavGraphProvider
+import by.rowing.sanbaiteam.syncfeature.presentation.navigation.SyncNavGraphProvider
 import by.rowing.sanbaiteam.shared.fileimport.ExternalFileImport
 import by.rowing.sanbaiteam.shared.main.presentation.MainScreen
 import by.rowing.sanbaiteam.shared.main.presentation.MainViewModel
@@ -29,6 +35,7 @@ import by.rowing.sanbaiteam.uikit.modifier.LocalClickableState
 import by.rowing.sanbaiteam.uikit.theme.SANBAITeamTheme
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
+import kotlinx.coroutines.launch
 import org.koin.core.parameter.parametersOf
 
 @Composable
@@ -40,6 +47,19 @@ fun App(importUri: String? = null) {
         val composeNavigator = koinInject<ComposeNavigator>()
         val clickableState = koinInject<ClickableState>()
         val navController = rememberNavController()
+        val syncRepository = koinInject<SyncRepository>()
+        val lifecycleOwner = LocalLifecycleOwner.current
+        val syncScope = rememberCoroutineScope()
+
+        DisposableEffect(lifecycleOwner, syncRepository) {
+            val observer = LifecycleEventObserver { _, event ->
+                if (event == Lifecycle.Event.ON_START) {
+                    syncScope.launch { syncRepository.syncQuietly() }
+                }
+            }
+            lifecycleOwner.lifecycle.addObserver(observer)
+            onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+        }
 
         DisposableEffect(composeNavigator) {
             composeNavigator.attachUi()
@@ -97,6 +117,10 @@ private val navigationBuilder: (ComposeNavigator) -> NavGraphBuilder.() -> Unit 
             navigator = composeNavigator
         )
         SettingsNavGraphProvider.settingsNavGraph(
+            builder = this,
+            navigator = composeNavigator
+        )
+        SyncNavGraphProvider.syncNavGraph(
             builder = this,
             navigator = composeNavigator
         )
